@@ -57,6 +57,18 @@ HoleWatch uses native modules (such as `expo-secure-store`), so it runs in a **d
 
 > **Windows builds:** the `plugins/withLatestCmake.js` config plugin points Gradle at the newest CMake in your Android SDK, because the default CMake can't handle the long build paths React Native creates on Windows. Install a recent CMake through the Android SDK Manager and enable Windows long paths (`LongPathsEnabled = 1`).
 
+## Installing a standalone build
+
+To run HoleWatch on your phone without the dev server, build a release APK:
+
+```bash
+npm run build:apk
+```
+
+This regenerates the native Android project (so `app.json` and icon changes are always applied), runs Gradle, and copies the result to `builds/holewatch-<version>-<commit>-release.apk`. Copy that file to your phone and install it.
+
+Local release builds are signed with Expo's debug key: fine for your own devices, not for the Play Store. For store builds, use EAS (`eas build --profile production --platform android`), which creates and keeps a proper signing key.
+
 ## Development
 
 | Command | What it does |
@@ -64,6 +76,8 @@ HoleWatch uses native modules (such as `expo-secure-store`), so it runs in a **d
 | `npm start` | Start the Metro dev server for the dev client |
 | `npm run android` / `npm run ios` | Build and run on an emulator or connected device |
 | `npm run typecheck` | Type-check the project with `tsc` |
+| `npm run build:apk` | Build a standalone release APK locally and copy it to `builds/` (add `-- --debug` for a dev-client APK) |
+| `npm run icons` | Regenerate the app icons in `assets/` from `scripts/generate-icons.mjs` |
 | `npm run build:dev:android` / `npm run build:dev:ios` | Build a dev client with EAS |
 
 ## Project structure

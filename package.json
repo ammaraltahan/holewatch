@@ -12,7 +12,8 @@
     "start:go": "expo start --go",
     "build:dev:android": "eas build --profile development --platform android",
     "build:dev:ios": "eas build --profile development --platform ios",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "build:apk": "node scripts/build-apk.mjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
