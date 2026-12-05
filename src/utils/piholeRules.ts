@@ -1,4 +1,11 @@
-import type { DomainRule, QueryLogEntry, QueryOutcome, RuleKind } from '../types/pihole';
+import type { DomainRule, QueryLogEntry, QueryOutcome, RuleKind } from '../types/models';
+
+/** How each rule kind is named in the UI. */
+export const RULE_KIND_LABELS: Record<RuleKind, { label: string; filter: string; badge: string; placeholder: string }> = {
+  exact: { label: 'Exact Domain', filter: 'Exact', badge: 'EXACT', placeholder: 'tracker.example.com' },
+  subdomains: { label: 'Domain + Subdomains', filter: 'Domain', badge: '+ SUBDOMAINS', placeholder: 'example.com' },
+  regex: { label: 'Regex Pattern', filter: 'Regex', badge: 'REGEX', placeholder: '^telemetry(-v[0-9]+)?\\.' },
+};
 
 const LITERAL_DOMAIN_REGEX =
   /^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
@@ -16,7 +23,7 @@ export function validateDomainInput(
     };
   }
 
-  if (kind === 'exact') {
+  if (kind === 'exact' || kind === 'subdomains') {
     const lower = trimmed.toLowerCase().replace(/\.+$/, '');
     if (/\s/.test(lower)) {
       return { valid: false, normalized: lower, error: 'Domain names cannot contain spaces.' };
@@ -51,6 +58,10 @@ export function matchesDomainRule(domain: string, rule: DomainRule): boolean {
   if (rule.kind === 'exact') {
     return normalizedDomain === rule.domain.trim().toLowerCase();
   }
+  if (rule.kind === 'subdomains') {
+    const ruleDomain = rule.domain.trim().toLowerCase();
+    return normalizedDomain === ruleDomain || normalizedDomain.endsWith(`.${ruleDomain}`);
+  }
   try {
     return new RegExp(rule.domain, 'i').test(normalizedDomain);
   } catch {
@@ -64,8 +75,10 @@ export function evaluateDomainAgainstRules(
 ): { outcome: 'blocked' | 'permitted'; reason: string; matchedRule: DomainRule | null } {
   const groups: Array<{ type: 'allow' | 'deny'; kind: RuleKind; label: string }> = [
     { type: 'allow', kind: 'exact', label: 'Exact allowlist' },
+    { type: 'allow', kind: 'subdomains', label: 'Domain allowlist' },
     { type: 'allow', kind: 'regex', label: 'Regex allowlist' },
     { type: 'deny', kind: 'exact', label: 'Exact denylist' },
+    { type: 'deny', kind: 'subdomains', label: 'Domain denylist' },
     { type: 'deny', kind: 'regex', label: 'Regex denylist' },
   ];
 
@@ -114,7 +127,7 @@ export function filterQueries(
 export function validateConnectionUrl(url: string): { valid: boolean; normalized: string; error?: string } {
   const trimmed = url.trim().replace(/\/+$/, '');
   if (!trimmed) {
-    return { valid: false, normalized: '', error: 'Enter your Pi-hole server URL (e.g. http://192.168.1.10).' };
+    return { valid: false, normalized: '', error: 'Enter your server URL (e.g. http://192.168.1.10).' };
   }
   try {
     const parsed = new URL(trimmed);
@@ -127,7 +140,9 @@ export function validateConnectionUrl(url: string): { valid: boolean; normalized
   }
 }
 
-export function formatNumber(n: number): string {
+/** Formats a count with thousands separators; `null` (not reported by the server) shows as a dash. */
+export function formatNumber(n: number | null): string {
+  if (n === null) return '—';
   if (!Number.isFinite(n)) return '0';
   return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }

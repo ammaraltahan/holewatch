@@ -13,7 +13,7 @@ import {
 import { getErrorMessage } from '../api/errors';
 import { QueryStatus } from '../components/QueryStatus';
 import { TrafficChart } from '../components/TrafficChart';
-import { usePiholeQueryOptions } from '../hooks/usePiholeQueryOptions';
+import { useServerQueryOptions } from '../hooks/useServerQueryOptions';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { useAppDispatch } from '../store';
 import { setActionBanner, setSheetDomain } from '../store/piholeSlice';
@@ -28,7 +28,7 @@ interface OverviewScreenProps {
 
 export function OverviewScreen({ palette }: OverviewScreenProps) {
   const dispatch = useAppDispatch();
-  const options = usePiholeQueryOptions();
+  const options = useServerQueryOptions();
 
   const summaryQuery = useGetSummaryQuery(undefined, options);
   const blockingQuery = useGetBlockingQuery(undefined, options);
@@ -122,7 +122,7 @@ export function OverviewScreen({ palette }: OverviewScreenProps) {
               </Text>
               <Text style={[styles.controlSubtitle, { color: palette.textSubtle }]}>
                 {blockingEnabled
-                  ? `${formatNumber(summary.domainsOnBlocklist)} gravity + custom rules`
+                  ? `${formatNumber(summary.domainsOnBlocklist)} domains on blocklists`
                   : blockingTimer
                   ? `Resumes in ${blockingTimer}s`
                   : 'Disabled manually'}
@@ -174,7 +174,12 @@ export function OverviewScreen({ palette }: OverviewScreenProps) {
           <Text style={[styles.kpiLabel, { color: palette.textSubtle }]}>Total Queries</Text>
           <Text style={[styles.kpiValue, { color: palette.text }]}>{formatNumber(summary.totalQueries)}</Text>
           <Text style={[styles.kpiMeta, { color: palette.textMuted }]}>
-            {formatNumber(summary.queriesCached)} cached{avgReplyMs !== null ? ` • ${avgReplyMs}ms avg` : ''}
+            {[
+              summary.queriesCached !== null ? `${formatNumber(summary.queriesCached)} cached` : null,
+              avgReplyMs !== null ? `${avgReplyMs}ms avg` : null,
+            ]
+              .filter(Boolean)
+              .join(' • ')}
           </Text>
         </View>
 
@@ -182,7 +187,9 @@ export function OverviewScreen({ palette }: OverviewScreenProps) {
           <Text style={[styles.kpiLabel, { color: palette.textSubtle }]}>Queries Blocked</Text>
           <Text style={[styles.kpiValue, { color: palette.crimson }]}>{formatNumber(summary.blockedQueries)}</Text>
           <Text style={[styles.kpiMeta, { color: palette.textMuted }]}>
-            {formatNumber(summary.queriesForwarded)} forwarded
+            {summary.queriesForwarded !== null
+              ? `${formatNumber(summary.queriesForwarded)} forwarded`
+              : 'by filters and protection'}
           </Text>
         </View>
 

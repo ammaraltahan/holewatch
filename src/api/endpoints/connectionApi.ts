@@ -1,16 +1,15 @@
-import type { ConnectionProfile, SummaryStats } from '../../types/pihole';
-import { piholeApi } from '../piholeApi';
-import { toSummaryStats } from './statsApi';
+import type { ConnectionProfile, SummaryStats } from '../../types/models';
+import { operation } from '../baseQuery';
+import { serverApi } from '../serverApi';
 
-export const connectionApi = piholeApi.injectEndpoints({
+export const connectionApi = serverApi.injectEndpoints({
   endpoints: (build) => ({
     /**
-     * Checks that a (possibly unsaved) server is reachable and the password
-     * works, by reading its summary. Doesn't touch the active server's cache.
+     * Checks that a (possibly unsaved) server is reachable and the credentials
+     * work, by reading its summary. Doesn't touch the active server's cache.
      */
     testConnection: build.mutation<SummaryStats, ConnectionProfile>({
-      query: (target) => ({ url: '/stats/summary', target }),
-      transformResponse: toSummaryStats,
+      query: (target) => operation('getSummary', undefined, target),
     }),
   }),
 });

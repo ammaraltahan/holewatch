@@ -15,8 +15,9 @@ import {
   THEME_STORAGE_KEY,
   toggleTheme,
 } from '../store/piholeSlice';
+import { getServerAdapter, SERVER_ADAPTERS } from '../servers/registry';
 import type { AppPalette } from '../theme/colors';
-import type { SavedProfile } from '../types/pihole';
+import type { SavedProfile, ServerType } from '../types/models';
 import { validateConnectionUrl } from '../utils/piholeRules';
 
 interface ConnectionScreenProps {
@@ -24,6 +25,23 @@ interface ConnectionScreenProps {
 }
 
 const POLL_OPTIONS = [2000, 3000, 5000, 10000];
+
+/** Per-service help text for the form. */
+const FORM_HINTS: Record<ServerType, { description: string; label: string; url: string; password: string }> = {
+  pihole: {
+    description: 'Connect directly from your phone over LAN / Tailscale HTTP(S). Requires Pi-hole v6.',
+    label: 'Home Pi-hole',
+    url: 'http://192.168.1.10 or http://pi.hole',
+    password: 'App password or web password (empty if none)',
+  },
+  adguard: {
+    description:
+      'Connect directly from your phone over LAN / Tailscale HTTP(S). Use the address of the AdGuard Home web interface, including its port.',
+    label: 'Home AdGuard',
+    url: 'http://192.168.1.10:3000',
+    password: 'AdGuard Home password',
+  },
+};
 
 export function ConnectionScreen({ palette }: ConnectionScreenProps) {
   const dispatch = useAppDispatch();
@@ -33,19 +51,25 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
   const theme = useAppSelector((s) => s.piholeUi.theme);
   const [testConnection, { isLoading: isTesting }] = useTestConnectionMutation();
 
+  const [serverType, setServerType] = useState<ServerType>(profile?.serverType ?? 'pihole');
   const [label, setLabel] = useState(profile?.label ?? '');
   const [baseUrl, setBaseUrl] = useState(profile?.baseUrl ?? '');
+  const [username, setUsername] = useState(profile?.username ?? '');
   const [tokenOrPassword, setTokenOrPassword] = useState(profile?.tokenOrPassword ?? '');
   const [pollIntervalMs, setPollIntervalMs] = useState(profile?.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS);
   // Id of the saved profile being edited; null means "new server".
   const [editingId, setEditingId] = useState<string | null>(profile?.id ?? null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const adapter = getServerAdapter(serverType);
+  const hints = FORM_HINTS[serverType];
 
   const loadIntoForm = (p: SavedProfile) => {
     setEditingId(p.id);
+    setServerType(p.serverType);
     setLabel(p.label);
     setBaseUrl(p.baseUrl);
+    setUsername(p.username);
     setTokenOrPassword(p.tokenOrPassword);
     setPollIntervalMs(p.pollIntervalMs);
   };
@@ -63,6 +87,7 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
     setEditingId(null);
     setLabel('');
     setBaseUrl('');
+    setUsername('');
     setTokenOrPassword('');
     setPollIntervalMs(DEFAULT_POLL_INTERVAL_MS);
   };
@@ -101,13 +126,15 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
   const buildCandidateProfile = (): SavedProfile | null => {
     const checked = validateConnectionUrl(baseUrl);
     if (!checked.valid) {
-      setErrorMsg(checked.error ?? 'Enter a valid Pi-hole URL.');
+      setErrorMsg(checked.error ?? 'Enter a valid server URL.');
       return null;
     }
     return {
       id: editingId ?? newProfileId(),
-      label: label.trim() || 'Pi-hole',
+      serverType,
+      label: label.trim() || adapter.displayName,
       baseUrl: checked.normalized,
+      username: adapter.requiresUsername ? username.trim() : '',
       tokenOrPassword,
       pollIntervalMs,
     };
@@ -135,7 +162,7 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
       const summary = await testConnection(candidate).unwrap();
       setStatusMsg(`Connected (${summary.totalQueries} queries, ${summary.percentBlocked}% blocked)`);
     } catch (err) {
-      setErrorMsg(getErrorMessage(err, 'Unable to reach Pi-hole server.'));
+      setErrorMsg(getErrorMessage(err, `Unable to reach the ${adapter.displayName} server.`));
     }
   };
 
@@ -165,7 +192,7 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
         </View>
         {profiles.length === 0 && (
           <Text style={[styles.cardSub, { color: palette.textSubtle }]}>
-            No servers yet. Add your Pi-hole below to start monitoring it.
+            No servers yet. Add your Pi-hole or AdGuard Home server below to start monitoring it.
           </Text>
         )}
         {profiles.map((p) => {
@@ -193,7 +220,7 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
                     {p.label}
                   </Text>
                   <Text style={[styles.serverSub, { color: palette.textSubtle }]} numberOfLines={1}>
-                    {p.baseUrl}
+                    {getServerAdapter(p.serverType).displayName} · {p.baseUrl}
                   </Text>
                 </View>
               </Pressable>
@@ -210,14 +237,40 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
           {editingId === null ? 'New Server' : 'Edit Server'}
         </Text>
         <Text style={[styles.cardSub, { color: palette.textSubtle }]}>
-          Connect directly from your phone over LAN / Tailscale HTTP(S). Requires Pi-hole v6.
+          {hints.description}
         </Text>
+
+        <Text style={[styles.label, { color: palette.textMuted }]}>Server Type</Text>
+        <View style={styles.pollRow}>
+          {SERVER_ADAPTERS.map((option) => {
+            const active = serverType === option.type;
+            return (
+              <Pressable
+                key={option.type}
+                onPress={() => setServerType(option.type)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+                style={[
+                  styles.pollBtn,
+                  {
+                    backgroundColor: active ? palette.primaryBtn : palette.surfaceAlt,
+                    borderColor: active ? palette.primaryBtn : palette.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.pollText, { color: active ? palette.primaryBtnText : palette.textMuted }]}>
+                  {option.displayName}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
 
         <Text style={[styles.label, { color: palette.textMuted }]}>Display Label</Text>
         <TextInput
           value={label}
           onChangeText={setLabel}
-          placeholder="Home Pi-hole"
+          placeholder={hints.label}
           placeholderTextColor={palette.textSubtle}
           style={[
             styles.input,
@@ -229,7 +282,7 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
         <TextInput
           value={baseUrl}
           onChangeText={setBaseUrl}
-          placeholder="http://192.168.1.10 or http://pi.hole"
+          placeholder={hints.url}
           placeholderTextColor={palette.textSubtle}
           autoCapitalize="none"
           autoCorrect={false}
@@ -240,13 +293,29 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
           ]}
         />
 
-        <Text style={[styles.label, { color: palette.textMuted }]}>
-          App Password / Web Password
-        </Text>
+        {adapter.requiresUsername && (
+          <>
+            <Text style={[styles.label, { color: palette.textMuted }]}>Username</Text>
+            <TextInput
+              value={username}
+              onChangeText={setUsername}
+              placeholder="AdGuard Home username"
+              placeholderTextColor={palette.textSubtle}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={[
+                styles.input,
+                { color: palette.text, backgroundColor: palette.surfaceAlt, borderColor: palette.border },
+              ]}
+            />
+          </>
+        )}
+
+        <Text style={[styles.label, { color: palette.textMuted }]}>Password</Text>
         <TextInput
           value={tokenOrPassword}
           onChangeText={setTokenOrPassword}
-          placeholder="Leave empty if your Pi-hole has no password"
+          placeholder={hints.password}
           placeholderTextColor={palette.textSubtle}
           secureTextEntry
           autoCapitalize="none"

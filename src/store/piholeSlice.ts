@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { SavedProfile } from '../types/pihole';
+import type { SavedProfile } from '../types/models';
 
 export type MobileTab = 'overview' | 'queries' | 'rules' | 'connection';
 
@@ -22,15 +22,19 @@ export interface PersistedProfiles {
 
 /**
  * Normalizes a profile read from storage. Older app versions also stored a
- * built-in "sandbox" profile with no server URL; those have no Pi-hole to talk
- * to, so they are dropped (returns null).
+ * built-in "sandbox" profile with no server URL; those have no server to talk
+ * to, so they are dropped (returns null). Profiles saved before AdGuard Home
+ * support have no `serverType`: they are Pi-hole servers.
  */
 function normalizeStoredProfile(raw: Partial<SavedProfile>): SavedProfile | null {
   if (!raw.baseUrl) return null;
+  const serverType = raw.serverType === 'adguard' ? 'adguard' : 'pihole';
   return {
     id: raw.id || newProfileId(),
-    label: raw.label || 'Pi-hole',
+    serverType,
+    label: raw.label || (serverType === 'adguard' ? 'AdGuard Home' : 'Pi-hole'),
     baseUrl: raw.baseUrl,
+    username: raw.username ?? '',
     tokenOrPassword: raw.tokenOrPassword ?? '',
     pollIntervalMs: raw.pollIntervalMs || DEFAULT_POLL_INTERVAL_MS,
   };
@@ -38,7 +42,7 @@ function normalizeStoredProfile(raw: Partial<SavedProfile>): SavedProfile | null
 
 export interface PiHoleUiState {
   activeTab: MobileTab;
-  /** All saved Pi-hole servers. Empty until the user adds one. */
+  /** All saved servers (Pi-hole or AdGuard Home). Empty until the user adds one. */
   profiles: SavedProfile[];
   activeProfileId: string | null;
   /** The active profile, or null when no server is saved. */

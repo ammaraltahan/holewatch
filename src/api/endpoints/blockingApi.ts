@@ -1,27 +1,17 @@
-import type { BlockingState } from '../../types/pihole';
-import { piholeApi } from '../piholeApi';
-import type { BlockingDto } from '../piholeDtos';
+import type { BlockingState } from '../../types/models';
+import { operation } from '../baseQuery';
+import { serverApi } from '../serverApi';
 
-function toBlockingState(dto: BlockingDto): BlockingState {
-  return { enabled: dto.blocking === 'enabled', timerSeconds: dto.timer };
-}
-
-export const blockingApi = piholeApi.injectEndpoints({
+export const blockingApi = serverApi.injectEndpoints({
   endpoints: (build) => ({
     getBlocking: build.query<BlockingState, void>({
-      query: () => '/dns/blocking',
-      transformResponse: toBlockingState,
+      query: () => operation('getBlocking'),
       providesTags: ['Blocking'],
     }),
 
     /** Enables or disables blocking; `timerSeconds` reverts it after that long. */
     setBlocking: build.mutation<BlockingState, { enabled: boolean; timerSeconds: number | null }>({
-      query: ({ enabled, timerSeconds }) => ({
-        url: '/dns/blocking',
-        method: 'POST',
-        body: { blocking: enabled, timer: timerSeconds },
-      }),
-      transformResponse: toBlockingState,
+      query: (args) => operation('setBlocking', args),
       // Optimistic update, then replace with the server's answer (no refetch needed).
       async onQueryStarted(request, { dispatch, queryFulfilled }) {
         const patch = dispatch(

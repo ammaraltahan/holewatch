@@ -2,10 +2,10 @@ import { useAppSelector } from '../store';
 import { selectActiveProfile, selectIsLivePolling } from '../store/piholeSlice';
 
 /**
- * Shared options for Pi-hole query hooks: skip when no server is configured,
+ * Shared options for server query hooks: skip when no server is configured,
  * and poll at the active profile's interval while live polling is on.
  */
-export function usePiholeQueryOptions() {
+export function useServerQueryOptions() {
   const profile = useAppSelector(selectActiveProfile);
   const isLivePolling = useAppSelector(selectIsLivePolling);
   return {

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { DomainRule } from '../types/pihole';
+import type { DomainRule } from '../types/models';
 import {
   evaluateDomainAgainstRules,
   filterQueries,

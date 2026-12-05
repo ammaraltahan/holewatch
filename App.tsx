@@ -14,7 +14,7 @@ import { deleteProfileSecret, getProfileSecret, setProfileSecret } from './src/s
 import { store, useAppDispatch, useAppSelector } from './src/store';
 import { useGetBlockingQuery, useSetBlockingMutation } from './src/api/endpoints/blockingApi';
 import { getErrorMessage } from './src/api/errors';
-import { usePiholeQueryOptions } from './src/hooks/usePiholeQueryOptions';
+import { useServerQueryOptions } from './src/hooks/useServerQueryOptions';
 import {
   hydrateState,
   LEGACY_PROFILE_STORAGE_KEY,
@@ -27,7 +27,7 @@ import {
   THEME_STORAGE_KEY,
 } from './src/store/piholeSlice';
 import { DARK_PALETTE, LIGHT_PALETTE } from './src/theme/colors';
-import type { ConnectionProfile, SavedProfile } from './src/types/pihole';
+import type { ConnectionProfile, SavedProfile } from './src/types/models';
 
 const TABS: Array<{
   key: MobileTab;
@@ -165,7 +165,7 @@ function HoleWatchShell() {
     return () => clearTimeout(timer);
   }, [actionBanner, dispatch]);
 
-  const { data: blocking } = useGetBlockingQuery(undefined, usePiholeQueryOptions());
+  const { data: blocking } = useGetBlockingQuery(undefined, useServerQueryOptions());
 
   const [setBlocking, { isLoading: isTogglingBlocking }] = useSetBlockingMutation();
   const isBlockingEnabled = blocking?.enabled ?? true;
@@ -239,9 +239,9 @@ function HoleWatchShell() {
         ) : !profile ? (
           <View style={styles.centerBox}>
             <Ionicons name="server-outline" size={34} color={palette.textSubtle} />
-            <Text style={[styles.errorTitle, { color: palette.text }]}>No Pi-hole server yet</Text>
+            <Text style={[styles.errorTitle, { color: palette.text }]}>No server yet</Text>
             <Text style={[styles.errorSub, { color: palette.textSubtle }]}>
-              Add your Pi-hole's address and password on the Connect tab to start monitoring.
+              Add your Pi-hole or AdGuard Home server on the Connect tab to start monitoring.
             </Text>
             <View style={styles.errorActions}>
               <Pressable

@@ -1,6 +1,6 @@
 import type { SerializedError } from '@reduxjs/toolkit';
 import type { FetchBaseQueryError } from '@reduxjs/toolkit/query/react';
-import type { ApiErrorDto } from './piholeDtos';
+import type { ApiErrorDto } from '../servers/pihole/dtos';
 
 function isFetchBaseQueryError(error: unknown): error is FetchBaseQueryError {
   return typeof error === 'object' && error !== null && 'status' in error;
@@ -23,23 +23,26 @@ export function getErrorMessage(error: unknown, fallback = 'Something went wrong
   if (isFetchBaseQueryError(error)) {
     switch (error.status) {
       case 'FETCH_ERROR':
-        return 'Cannot reach the Pi-hole server. Check the address and that your phone is on the same network.';
+        return 'Cannot reach the server. Check the address and that your phone is on the same network.';
       case 'TIMEOUT_ERROR':
-        return 'The Pi-hole server did not respond in time.';
+        return 'The server did not respond in time.';
       case 'PARSING_ERROR':
-        return 'Unexpected response. Is this a Pi-hole v6 server?';
+        return 'Unexpected response. Check the server type and address (Pi-hole v6 or AdGuard Home).';
       case 'CUSTOM_ERROR':
         return error.error;
       case 401:
-        return 'Pi-hole rejected the password.';
+      case 403:
+        return 'The server rejected the username or password.';
       case 404:
-        return 'Pi-hole API not found. HoleWatch requires Pi-hole v6.';
+        return 'API not found. Check the server type and address (HoleWatch needs Pi-hole v6 or AdGuard Home).';
       default:
         if (isApiErrorDto(error.data)) {
           const { message, hint } = error.data.error;
           return hint ? `${message} (${hint})` : message;
         }
-        return `Pi-hole returned HTTP ${error.status}.`;
+        // AdGuard Home answers errors in plain text.
+        if (typeof error.data === 'string' && error.data.trim()) return error.data.trim();
+        return `The server returned HTTP ${error.status}.`;
     }
   }
   const serialized = error as SerializedError | undefined;
