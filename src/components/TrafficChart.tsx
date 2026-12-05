@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { AppPalette } from '../theme/colors';
-import type { HistoryBucket } from '../types/pihole';
+import type { HistoryBucket } from '../types/models';
 import { formatNumber } from '../utils/piholeRules';
 
 interface TrafficChartProps {

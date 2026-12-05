@@ -2,7 +2,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { setupListeners } from '@reduxjs/toolkit/query/react';
 import { AppState } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import { piholeApi } from '../api/piholeApi';
+import { serverApi } from '../api/serverApi';
 import { listenerMiddleware } from './listeners';
 import piholeUiReducer from './piholeSlice';
 import sessionReducer from './sessionSlice';
@@ -12,10 +12,10 @@ export function createAppStore() {
     reducer: {
       piholeUi: piholeUiReducer,
       session: sessionReducer,
-      [piholeApi.reducerPath]: piholeApi.reducer,
+      [serverApi.reducerPath]: serverApi.reducer,
     },
     middleware: (getDefaultMiddleware) =>
-      getDefaultMiddleware().prepend(listenerMiddleware.middleware).concat(piholeApi.middleware),
+      getDefaultMiddleware().prepend(listenerMiddleware.middleware).concat(serverApi.middleware),
   });
 }
 

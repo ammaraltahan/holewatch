@@ -1,54 +1,26 @@
-import type { DomainRule, RuleKind, RuleType } from '../../types/pihole';
-import { piholeApi } from '../piholeApi';
-import type { DomainDto, DomainsDto } from '../piholeDtos';
+import type { AddDomainRuleArgs } from '../../servers/types';
+import type { DomainRule } from '../../types/models';
+import { operation } from '../baseQuery';
+import { serverApi } from '../serverApi';
 
-function toDomainRule(dto: DomainDto): DomainRule {
-  return {
-    id: String(dto.id),
-    domain: dto.domain,
-    type: dto.type,
-    kind: dto.kind,
-    enabled: dto.enabled,
-    comment: dto.comment ?? '',
-    createdAt: dto.date_added * 1000,
-  };
-}
-
-export interface AddDomainArgs {
-  domain: string;
-  type: RuleType;
-  kind: RuleKind;
-  comment?: string;
-}
-
-export type DeleteDomainArgs = Pick<DomainRule, 'domain' | 'type' | 'kind'>;
-
-export const domainsApi = piholeApi.injectEndpoints({
+export const domainsApi = serverApi.injectEndpoints({
   endpoints: (build) => ({
-    /** All allow/deny rules (exact and regex) configured on the server. */
+    /** The allow/deny rules configured on the server. */
     getDomains: build.query<DomainRule[], void>({
-      query: () => '/domains',
-      transformResponse: (dto: DomainsDto) => dto.domains.map(toDomainRule),
+      query: () => operation('getDomainRules'),
       providesTags: (rules = []) => [
         { type: 'Domain' as const, id: 'LIST' },
         ...rules.map((rule) => ({ type: 'Domain' as const, id: rule.id })),
       ],
     }),
 
-    addDomain: build.mutation<void, AddDomainArgs>({
-      query: ({ domain, type, kind, comment = '' }) => ({
-        url: `/domains/${type}/${kind}`,
-        method: 'POST',
-        body: { domain, comment, enabled: true },
-      }),
+    addDomain: build.mutation<null, AddDomainRuleArgs>({
+      query: (args) => operation('addDomainRule', args),
       invalidatesTags: [{ type: 'Domain', id: 'LIST' }],
     }),
 
-    deleteDomain: build.mutation<void, DeleteDomainArgs>({
-      query: ({ domain, type, kind }) => ({
-        url: `/domains/${type}/${kind}/${encodeURIComponent(domain)}`,
-        method: 'DELETE',
-      }),
+    deleteDomain: build.mutation<null, DomainRule>({
+      query: (rule) => operation('deleteDomainRule', rule),
       invalidatesTags: [{ type: 'Domain', id: 'LIST' }],
     }),
   }),

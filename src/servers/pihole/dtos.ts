@@ -1,7 +1,7 @@
 /**
  * Raw response shapes of the Pi-hole v6 REST API (`/api/...`), limited to the
  * fields this app reads. See https://docs.pi-hole.net/api/ for the full spec.
- * Only `transformResponse` functions should touch these types.
+ * Only the Pi-hole adapter (src/servers/pihole) uses these types.
  */
 
 export interface AuthResponseDto {

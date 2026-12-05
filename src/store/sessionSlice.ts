@@ -1,17 +1,17 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { deleteProfile, saveProfile } from './piholeSlice';
 
-/** A Pi-hole v6 login session (from `POST /api/auth`). */
-export interface PiholeSession {
-  /** Session id sent as `X-FTL-SID`; null when the server has no password. */
-  sid: string | null;
+/** A login session for a service that uses one (Pi-hole v6). */
+export interface ServerSession {
+  /** Session token; null when the server has no password. */
+  token: string | null;
   /** Epoch ms after which the session must be renewed. */
   expiresAt: number;
 }
 
 export interface SessionState {
   /** Sessions keyed by saved profile id. Kept in memory only, never persisted. */
-  byProfileId: Record<string, PiholeSession>;
+  byProfileId: Record<string, ServerSession>;
 }
 
 const initialState: SessionState = {
@@ -22,7 +22,7 @@ export const sessionSlice = createSlice({
   name: 'session',
   initialState,
   reducers: {
-    sessionStarted(state, action: PayloadAction<{ profileId: string; session: PiholeSession }>) {
+    sessionStarted(state, action: PayloadAction<{ profileId: string; session: ServerSession }>) {
       state.byProfileId[action.payload.profileId] = action.payload.session;
     },
     sessionCleared(state, action: PayloadAction<string>) {
@@ -39,7 +39,7 @@ export const sessionSlice = createSlice({
     });
   },
   selectors: {
-    selectSession: (state, profileId: string): PiholeSession | undefined => state.byProfileId[profileId],
+    selectSession: (state, profileId: string): ServerSession | undefined => state.byProfileId[profileId],
   },
 });
 

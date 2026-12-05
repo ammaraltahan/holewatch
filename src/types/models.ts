@@ -1,14 +1,20 @@
 /**
- * App-level domain models. These are what screens and components consume;
- * raw Pi-hole API response shapes live in `src/api/piholeDtos.ts` and are
- * mapped to these models by each endpoint's `transformResponse`.
+ * App-level domain models, shared by every DNS service. Screens and
+ * components only use these; each service adapter in `src/servers/` maps its
+ * own API responses to them.
  */
 
+/** The DNS filtering services HoleWatch can manage. */
+export type ServerType = 'pihole' | 'adguard';
+
 export interface ConnectionProfile {
+  serverType: ServerType;
   label: string;
-  /** Normalized server origin, e.g. `http://192.168.1.10` (no trailing slash, no `/api`). */
+  /** Normalized server origin, e.g. `http://192.168.1.10` (no trailing slash, no API path). */
   baseUrl: string;
-  /** Pi-hole web / app password. Empty when the server has no password. */
+  /** Login name, for services that need one (AdGuard Home). Empty otherwise. */
+  username: string;
+  /** Web / app password. Empty when the server has no password. */
   tokenOrPassword: string;
   pollIntervalMs: number;
 }
@@ -24,14 +30,15 @@ export interface BlockingState {
   timerSeconds: number | null;
 }
 
+/** Headline numbers. A field is null when the service doesn't report it. */
 export interface SummaryStats {
   totalQueries: number;
   blockedQueries: number;
   percentBlocked: number;
-  domainsOnBlocklist: number;
-  activeClients: number;
-  queriesCached: number;
-  queriesForwarded: number;
+  domainsOnBlocklist: number | null;
+  activeClients: number | null;
+  queriesCached: number | null;
+  queriesForwarded: number | null;
 }
 
 export interface HistoryBucket {
@@ -59,16 +66,23 @@ export interface QueryLogEntry {
 }
 
 export type RuleType = 'deny' | 'allow';
-export type RuleKind = 'exact' | 'regex';
+/**
+ * - exact: the domain only
+ * - subdomains: the domain and all its subdomains (not every service supports it)
+ * - regex: a regular expression
+ */
+export type RuleKind = 'exact' | 'subdomains' | 'regex';
 
 export interface DomainRule {
+  /** Service-specific identity used to update or delete the rule. */
   id: string;
   domain: string;
   type: RuleType;
   kind: RuleKind;
   enabled: boolean;
   comment: string;
-  createdAt: number;
+  /** Epoch ms, or null when the service doesn't record it. */
+  createdAt: number | null;
 }
 
 export interface TopDomainItem {
