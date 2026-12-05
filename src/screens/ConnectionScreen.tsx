@@ -1,19 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppDispatch, useAppSelector } from '../store';
 import { useTestConnectionMutation } from '../store/piholeApi';
 import {
   DEFAULT_PROFILE,
-  PROFILE_STORAGE_KEY,
+  deleteProfile,
+  newProfileId,
+  saveProfile,
+  selectProfile,
   setActionBanner,
-  setProfile,
   THEME_STORAGE_KEY,
   toggleTheme,
 } from '../store/piholeSlice';
 import type { AppPalette } from '../theme/colors';
-import type { ConnectionMode, ConnectionProfile, PiHoleApiVersion } from '../types/pihole';
+import type { ConnectionMode, PiHoleApiVersion, SavedProfile } from '../types/pihole';
 import { validateConnectionUrl } from '../utils/piholeRules';
 
 interface ConnectionScreenProps {
@@ -25,6 +27,8 @@ const POLL_OPTIONS = [2000, 3000, 5000, 10000];
 export function ConnectionScreen({ palette }: ConnectionScreenProps) {
   const dispatch = useAppDispatch();
   const profile = useAppSelector((s) => s.piholeUi.profile);
+  const profiles = useAppSelector((s) => s.piholeUi.profiles);
+  const activeProfileId = useAppSelector((s) => s.piholeUi.activeProfileId);
   const theme = useAppSelector((s) => s.piholeUi.theme);
   const [testConnection, { isLoading: isTesting }] = useTestConnectionMutation();
 
@@ -34,19 +38,69 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
   const [apiVersion, setApiVersion] = useState<PiHoleApiVersion>(profile.apiVersion);
   const [tokenOrPassword, setTokenOrPassword] = useState(profile.tokenOrPassword);
   const [pollIntervalMs, setPollIntervalMs] = useState(profile.pollIntervalMs);
+  // Id of the saved profile being edited; null means "new server".
+  const [editingId, setEditingId] = useState<string | null>(profile.id);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const loadIntoForm = (p: SavedProfile) => {
+    setEditingId(p.id);
+    setMode(p.mode);
+    setLabel(p.label);
+    setBaseUrl(p.baseUrl);
+    setApiVersion(p.apiVersion);
+    setTokenOrPassword(p.tokenOrPassword);
+    setPollIntervalMs(p.pollIntervalMs);
+  };
+
+  // Follow the active profile whenever it changes (switch, save, delete).
   useEffect(() => {
-    setMode(profile.mode);
-    setLabel(profile.label);
-    setBaseUrl(profile.baseUrl);
-    setApiVersion(profile.apiVersion);
-    setTokenOrPassword(profile.tokenOrPassword);
-    setPollIntervalMs(profile.pollIntervalMs);
+    loadIntoForm(profile);
   }, [profile]);
 
-  const buildCandidateProfile = (): ConnectionProfile | null => {
+  const handleNewServer = () => {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    setEditingId(null);
+    setMode('remote');
+    setLabel('');
+    setBaseUrl('');
+    setApiVersion('v6');
+    setTokenOrPassword('');
+    setPollIntervalMs(DEFAULT_PROFILE.pollIntervalMs);
+  };
+
+  const handleSelect = (p: SavedProfile) => {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    if (p.id === activeProfileId) {
+      loadIntoForm(p);
+      return;
+    }
+    dispatch(selectProfile(p.id));
+    dispatch(setActionBanner(`Switched to ${p.mode === 'sandbox' ? 'Local Sandbox' : p.label}`));
+  };
+
+  const handleDelete = (p: SavedProfile) => {
+    if (profiles.length <= 1) {
+      setErrorMsg('At least one server profile is required.');
+      return;
+    }
+    Alert.alert('Delete server?', `Remove "${p.label}" from saved servers?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          dispatch(deleteProfile(p.id));
+          setStatusMsg(`Deleted "${p.label}".`);
+        },
+      },
+    ]);
+  };
+
+  const buildCandidateProfile = (): SavedProfile | null => {
+    const id = editingId ?? newProfileId();
     if (mode === 'remote') {
       const checked = validateConnectionUrl(baseUrl);
       if (!checked.valid) {
@@ -54,6 +108,7 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
         return null;
       }
       return {
+        id,
         mode,
         label: label.trim() || 'Remote Pi-hole',
         baseUrl: checked.normalized,
@@ -64,6 +119,7 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
     }
 
     return {
+      id,
       mode: 'sandbox',
       label: label.trim() || DEFAULT_PROFILE.label,
       baseUrl: '',
@@ -79,14 +135,10 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
     const candidate = buildCandidateProfile();
     if (!candidate) return;
 
-    dispatch(setProfile(candidate));
-    try {
-      await AsyncStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(candidate));
-    } catch {
-      // ignore storage failures
-    }
+    const isNew = editingId === null;
+    dispatch(saveProfile(candidate));
     dispatch(setActionBanner(`Active target: ${candidate.mode === 'sandbox' ? 'Local Sandbox' : candidate.baseUrl}`));
-    setStatusMsg('Connection profile saved.');
+    setStatusMsg(isNew ? 'Server added.' : 'Connection profile saved.');
   };
 
   const handleTest = async () => {
@@ -118,7 +170,58 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-        <Text style={[styles.cardTitle, { color: palette.text }]}>Pi-hole Connection Mode</Text>
+        <View style={styles.cardHeaderRow}>
+          <Text style={[styles.cardTitle, { color: palette.text }]}>Saved Servers</Text>
+          <Pressable
+            onPress={handleNewServer}
+            hitSlop={8}
+            style={[styles.addBtn, { borderColor: palette.emeraldBorder, backgroundColor: palette.emeraldBg }]}
+          >
+            <Ionicons name="add" size={16} color={palette.emerald} />
+            <Text style={[styles.addBtnText, { color: palette.emerald }]}>Add server</Text>
+          </Pressable>
+        </View>
+        {profiles.map((p) => {
+          const isActive = p.id === activeProfileId;
+          const isEditing = p.id === editingId;
+          return (
+            <View
+              key={p.id}
+              style={[
+                styles.serverRow,
+                {
+                  borderColor: isEditing ? palette.emeraldBorder : palette.border,
+                  backgroundColor: isActive ? palette.emeraldBg : palette.surfaceAlt,
+                },
+              ]}
+            >
+              <Pressable onPress={() => handleSelect(p)} style={styles.serverMain}>
+                <Ionicons
+                  name={isActive ? 'radio-button-on' : 'radio-button-off'}
+                  size={18}
+                  color={isActive ? palette.emerald : palette.textSubtle}
+                />
+                <View style={styles.serverText}>
+                  <Text style={[styles.serverLabel, { color: palette.text }]} numberOfLines={1}>
+                    {p.label}
+                  </Text>
+                  <Text style={[styles.serverSub, { color: palette.textSubtle }]} numberOfLines={1}>
+                    {p.mode === 'sandbox' ? 'Local Sandbox' : `${p.baseUrl} · ${p.apiVersion}`}
+                  </Text>
+                </View>
+              </Pressable>
+              <Pressable onPress={() => handleDelete(p)} hitSlop={8} style={styles.iconBtn}>
+                <Ionicons name="trash-outline" size={18} color={palette.crimson} />
+              </Pressable>
+            </View>
+          );
+        })}
+      </View>
+
+      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+        <Text style={[styles.cardTitle, { color: palette.text }]}>
+          {editingId === null ? 'New Server' : 'Edit Server'}
+        </Text>
         <Text style={[styles.cardSub, { color: palette.textSubtle }]}>
           Connect directly from your phone over LAN / Tailscale HTTP(S), or test in Sandbox mode.
         </Text>
@@ -267,7 +370,7 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
             </Text>
           </Pressable>
           <Pressable onPress={handleSave} style={[styles.primaryBtn, { backgroundColor: palette.emerald }]}>
-            <Text style={styles.primaryBtnText}>Save Profile</Text>
+            <Text style={styles.primaryBtnText}>{editingId === null ? 'Add & Connect' : 'Save Profile'}</Text>
           </Pressable>
         </View>
       </View>
@@ -302,6 +405,55 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 14,
     gap: 10,
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  addBtn: {
+    minHeight: 34,
+    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  addBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  serverRow: {
+    minHeight: 52,
+    borderWidth: 1,
+    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  serverMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  serverText: {
+    flex: 1,
+  },
+  serverLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  serverSub: {
+    fontSize: 11,
+  },
+  iconBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardTitle: {
     fontSize: 16,
