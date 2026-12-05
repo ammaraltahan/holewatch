@@ -1,36 +1,97 @@
-# HoleWatch Mobile (React Native + Expo + Redux Toolkit)
+# HoleWatch
 
-This `/mobile` directory contains the native **React Native (Expo)** application for **HoleWatch** — a Pi-hole DNS traffic monitor and domain rule manager powered by **Redux Toolkit & RTK Query (`piholeApi`)**.
-
-> **Why is there also a web app in the root directory?**
-> AI Studio's live preview environment runs web apps on port `3000` (Vite + React + Express). Because AI Studio cannot boot an iOS Simulator or Android Emulator in the browser preview, the root directory provides the interactive web preview while `/mobile` delivers the complete, standalone React Native Expo project when you download the repository.
+A mobile app for monitoring and managing [Pi-hole](https://pi-hole.net/) v6 servers, built with React Native, Expo and Redux Toolkit (RTK Query).
 
 ## Features
-- **Redux Toolkit + RTK Query (`src/api/`)**: One API slice with a custom base query (active server, Pi-hole v6 login and session renewal) and per-resource endpoints in `src/api/endpoints/` (stats, queries, blocking, domains), each mapping raw API responses to app models.
-- **Direct Pi-hole v6 API**: Talks directly to your Pi-hole over LAN or Tailscale (`http://192.168.x.x` or `http://pi.hole`) without browser CORS restrictions. Save several Pi-hole servers and switch between them.
-- **Literal & Regex Domain Rules**: Block or allow single domains (`metrics.icloud.com`) or regular expressions (`^ad[sx]?[0-9]*\.`) with real-time syntax validation, regex presets, and a Rule Match Tester.
-- **Live Query Stream & Traffic Overview**: Auto-polling KPI cards, touchable DNS traffic interval chart, top blocked/permitted domains, and tap-to-block from any query log row.
 
-## Running the React Native App
+- **Dashboard:** total and blocked queries, percent blocked, active clients, a 24-bucket traffic chart, and top blocked domains, permitted domains and clients. It polls automatically at an interval you choose.
+- **Blocking control:** pause DNS blocking for 5 or 15 minutes, disable it, or resume it from the dashboard or the header.
+- **Query log:** recent DNS queries with search and status filters (blocked, allowed, cached). Tap any domain to add a rule for it.
+- **Domain rules:** add or remove allow and deny rules, as exact domains or regular expressions, with input validation, regex presets and a rule match tester.
+- **Multiple servers:** save several Pi-holes and switch between them on the Connect tab.
+- **Secure credentials:** passwords are kept in the iOS Keychain or Android Keystore through `expo-secure-store`, never in plain storage.
 
-1. Navigate to the mobile directory and install dependencies:
+## Requirements
+
+- Pi-hole **v6 or later**. The legacy v5 API (`/admin/api.php`) isn't supported.
+- Your phone must be able to reach the Pi-hole, for example on the same LAN or over Tailscale. Plain `http://` addresses work; local networking is enabled in `app.json`.
+- Node.js and npm.
+- To build the app: an [Expo](https://expo.dev/) account for cloud builds with EAS, or Android Studio with the Android SDK for local builds.
+
+## Getting started
+
+HoleWatch uses native modules (such as `expo-secure-store`), so it runs in a **development build**, not Expo Go.
+
+1. Install dependencies:
    ```bash
-   cd mobile
    npm install
    ```
 
-2. Run TypeScript check (optional):
+2. Build and install the dev client. You only need to do this again after adding or upgrading a native package.
+
+   - **Cloud build (EAS):**
+     ```bash
+     npm run build:dev:android
+     ```
+     Install the APK from the link EAS gives you. For iOS, use `npm run build:dev:ios`.
+
+   - **Local Android APK:**
+     ```bash
+     npx expo prebuild --platform android
+     cd android
+     ./gradlew assembleDebug
+     ```
+     The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`; copy it to your phone and install it. In PowerShell, run `.\gradlew.bat assembleDebug` instead.
+
+   - **Straight to an emulator or USB device:**
+     ```bash
+     npm run android
+     ```
+
+3. Start the dev server and open the app on your phone:
    ```bash
-   npm run typecheck
+   npm start
    ```
 
-3. Start the Expo dev server:
-   ```bash
-   npx expo start
-   ```
-   - Scan the QR code with **Expo Go** on iOS or Android (on the same Wi-Fi/LAN as your Pi-hole), or press `i` for iOS Simulator / `a` for Android Emulator.
+4. In the app, open the **Connect** tab (it opens there on first launch). Add your server's address, such as `http://192.168.1.10`, and your Pi-hole web or app password. Use **Test Connection** to check it before saving.
 
-## Connecting to Your Pi-hole
-- Open the **Connect** tab inside the app and add your Pi-hole server (the app opens there on first launch).
-- Enter your server base URL (e.g., `http://192.168.1.10`) and your Pi-hole App Password / Web Password. Pi-hole v6 or later is required.
-- Local HTTP networking (`NSAllowsLocalNetworking` on iOS and `usesCleartextTraffic` on Android) is already configured in `mobile/app.json`.
+> **Windows builds:** the `plugins/withLatestCmake.js` config plugin points Gradle at the newest CMake in your Android SDK, because the default CMake can't handle the long build paths React Native creates on Windows. Install a recent CMake through the Android SDK Manager and enable Windows long paths (`LongPathsEnabled = 1`).
+
+## Development
+
+| Command | What it does |
+|---|---|
+| `npm start` | Start the Metro dev server for the dev client |
+| `npm run android` / `npm run ios` | Build and run on an emulator or connected device |
+| `npm run typecheck` | Type-check the project with `tsc` |
+| `npm run build:dev:android` / `npm run build:dev:ios` | Build a dev client with EAS |
+
+## Project structure
+
+```
+App.tsx                  App shell: header, tabs, storage hydration
+src/
+  api/
+    piholeApi.ts         RTK Query API slice (createApi)
+    baseQuery.ts         Base query: active server, v6 login, session renewal, retry on 401
+    piholeDtos.ts        Raw Pi-hole v6 response types
+    errors.ts            Turns API errors into readable messages
+    endpoints/           Endpoints per resource: stats, queries, blocking, domains, connection
+  store/
+    index.ts             Store setup, refetch on app focus
+    piholeSlice.ts       UI state and saved server profiles
+    sessionSlice.ts      Pi-hole login sessions (in memory)
+    listeners.ts         Clears the API cache when the active server changes
+  screens/               Overview, Queries, Rules and Connect tabs
+  components/            Shared UI (traffic chart, rule sheet, loading and error state)
+  hooks/                 Shared query options and pull-to-refresh
+  services/secretStore.ts  Password storage (Keychain / Keystore)
+  utils/piholeRules.ts   Domain and regex validation, rule matching, formatting
+plugins/                 Expo config plugins
+```
+
+Endpoints follow RTK Query conventions: each one declares its request with `query`, maps the raw response to an app model in `transformResponse`, and uses cache tags so rule changes refresh the list automatically. Screens subscribe only to the data they show, and the cache shares results between screens.
+
+## License
+
+[MIT](LICENSE)
