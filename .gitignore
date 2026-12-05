@@ -28,3 +28,6 @@ npm-debug.*
 # OS / editor
 .DS_Store
 Thumbs.db
+
+# Built APKs
+/builds
