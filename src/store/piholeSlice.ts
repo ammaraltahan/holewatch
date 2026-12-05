@@ -31,7 +31,6 @@ function normalizeStoredProfile(raw: Partial<SavedProfile>): SavedProfile | null
     id: raw.id || newProfileId(),
     label: raw.label || 'Pi-hole',
     baseUrl: raw.baseUrl,
-    apiVersion: raw.apiVersion === 'v5' ? 'v5' : 'v6',
     tokenOrPassword: raw.tokenOrPassword ?? '',
     pollIntervalMs: raw.pollIntervalMs || DEFAULT_POLL_INTERVAL_MS,
   };
@@ -154,3 +153,8 @@ export const {
 } = piholeUiSlice.actions;
 
 export default piholeUiSlice.reducer;
+
+type StateWithUi = { piholeUi: PiHoleUiState };
+
+export const selectActiveProfile = (state: StateWithUi): SavedProfile | null => state.piholeUi.profile;
+export const selectIsLivePolling = (state: StateWithUi): boolean => state.piholeUi.isLivePolling;

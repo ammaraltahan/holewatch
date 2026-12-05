@@ -1,15 +1,21 @@
 import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useAppDispatch, useAppSelector } from '../store';
-import { useAddRuleMutation, useDeleteRuleMutation } from '../store/piholeApi';
+import {
+  useAddDomainMutation,
+  useDeleteDomainMutation,
+  useGetDomainsQuery,
+} from '../api/endpoints/domainsApi';
+import { getErrorMessage } from '../api/errors';
+import { QueryStatus } from '../components/QueryStatus';
+import { usePiholeQueryOptions } from '../hooks/usePiholeQueryOptions';
+import { useAppDispatch } from '../store';
 import { setActionBanner } from '../store/piholeSlice';
 import type { AppPalette } from '../theme/colors';
 import type { DomainRule, RuleKind, RuleType } from '../types/pihole';
 import { evaluateDomainAgainstRules, validateDomainInput } from '../utils/piholeRules';
 
 interface RulesScreenProps {
-  rules: DomainRule[];
   palette: AppPalette;
 }
 
@@ -21,12 +27,15 @@ const REGEX_PRESETS: Array<{ label: string; pattern: string; comment: string }> 
 
 type RuleFilter = 'all' | 'deny-exact' | 'deny-regex' | 'allow';
 
-export function RulesScreen({ rules, palette }: RulesScreenProps) {
+export function RulesScreen({ palette }: RulesScreenProps) {
   const dispatch = useAppDispatch();
-  const profile = useAppSelector((s) => s.piholeUi.profile);
+  // Rules change rarely and are refetched after every add/delete, so no polling.
+  const { skip } = usePiholeQueryOptions();
+  const domainsQuery = useGetDomainsQuery(undefined, { skip });
+  const rules = useMemo(() => domainsQuery.data ?? [], [domainsQuery.data]);
 
-  const [addRule, { isLoading: isAdding }] = useAddRuleMutation();
-  const [deleteRule] = useDeleteRuleMutation();
+  const [addRule, { isLoading: isAdding }] = useAddDomainMutation();
+  const [deleteRule] = useDeleteDomainMutation();
 
   const [type, setType] = useState<RuleType>('deny');
   const [kind, setKind] = useState<RuleKind>('exact');
@@ -53,8 +62,18 @@ export function RulesScreen({ rules, palette }: RulesScreenProps) {
     });
   }, [rules, filter]);
 
+  if (!domainsQuery.data) {
+    return (
+      <QueryStatus
+        palette={palette}
+        isLoading={domainsQuery.isLoading}
+        error={domainsQuery.error}
+        onRetry={domainsQuery.refetch}
+      />
+    );
+  }
+
   const handleAddRule = async () => {
-    if (!profile) return;
     if (!validation.valid) {
       setFormError(validation.error ?? 'Check your domain or regex pattern.');
       return;
@@ -62,7 +81,6 @@ export function RulesScreen({ rules, palette }: RulesScreenProps) {
 
     try {
       await addRule({
-        profile,
         domain: validation.normalized,
         type,
         kind,
@@ -79,17 +97,16 @@ export function RulesScreen({ rules, palette }: RulesScreenProps) {
       setCommentInput('');
       setFormError(null);
     } catch (err) {
-      setFormError(typeof err === 'string' ? err : 'Failed to create rule.');
+      setFormError(getErrorMessage(err, 'Failed to create rule.'));
     }
   };
 
   const handleDelete = async (rule: DomainRule) => {
-    if (!profile) return;
     try {
-      await deleteRule({ profile, rule }).unwrap();
+      await deleteRule(rule).unwrap();
       dispatch(setActionBanner(`Removed rule: ${rule.domain}`));
     } catch (err) {
-      dispatch(setActionBanner(typeof err === 'string' ? err : 'Could not delete rule.'));
+      dispatch(setActionBanner(getErrorMessage(err, 'Could not delete rule.')));
     }
   };
 

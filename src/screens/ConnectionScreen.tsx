@@ -3,7 +3,8 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppDispatch, useAppSelector } from '../store';
-import { useTestConnectionMutation } from '../store/piholeApi';
+import { useTestConnectionMutation } from '../api/endpoints/connectionApi';
+import { getErrorMessage } from '../api/errors';
 import {
   DEFAULT_POLL_INTERVAL_MS,
   deleteProfile,
@@ -15,7 +16,7 @@ import {
   toggleTheme,
 } from '../store/piholeSlice';
 import type { AppPalette } from '../theme/colors';
-import type { PiHoleApiVersion, SavedProfile } from '../types/pihole';
+import type { SavedProfile } from '../types/pihole';
 import { validateConnectionUrl } from '../utils/piholeRules';
 
 interface ConnectionScreenProps {
@@ -34,7 +35,6 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
 
   const [label, setLabel] = useState(profile?.label ?? '');
   const [baseUrl, setBaseUrl] = useState(profile?.baseUrl ?? '');
-  const [apiVersion, setApiVersion] = useState<PiHoleApiVersion>(profile?.apiVersion ?? 'v6');
   const [tokenOrPassword, setTokenOrPassword] = useState(profile?.tokenOrPassword ?? '');
   const [pollIntervalMs, setPollIntervalMs] = useState(profile?.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS);
   // Id of the saved profile being edited; null means "new server".
@@ -46,7 +46,6 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
     setEditingId(p.id);
     setLabel(p.label);
     setBaseUrl(p.baseUrl);
-    setApiVersion(p.apiVersion);
     setTokenOrPassword(p.tokenOrPassword);
     setPollIntervalMs(p.pollIntervalMs);
   };
@@ -64,7 +63,6 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
     setEditingId(null);
     setLabel('');
     setBaseUrl('');
-    setApiVersion('v6');
     setTokenOrPassword('');
     setPollIntervalMs(DEFAULT_POLL_INTERVAL_MS);
   };
@@ -110,7 +108,6 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
       id: editingId ?? newProfileId(),
       label: label.trim() || 'Pi-hole',
       baseUrl: checked.normalized,
-      apiVersion,
       tokenOrPassword,
       pollIntervalMs,
     };
@@ -135,12 +132,10 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
     if (!candidate) return;
 
     try {
-      const snap = await testConnection(candidate).unwrap();
-      setStatusMsg(
-        `Connected (${snap.summary.totalQueries} queries, ${snap.summary.percentBlocked}% blocked)`
-      );
+      const summary = await testConnection(candidate).unwrap();
+      setStatusMsg(`Connected (${summary.totalQueries} queries, ${summary.percentBlocked}% blocked)`);
     } catch (err) {
-      setErrorMsg(typeof err === 'string' ? err : 'Unable to reach Pi-hole server.');
+      setErrorMsg(getErrorMessage(err, 'Unable to reach Pi-hole server.'));
     }
   };
 
@@ -198,7 +193,7 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
                     {p.label}
                   </Text>
                   <Text style={[styles.serverSub, { color: palette.textSubtle }]} numberOfLines={1}>
-                    {`${p.baseUrl} · ${p.apiVersion}`}
+                    {p.baseUrl}
                   </Text>
                 </View>
               </Pressable>
@@ -215,7 +210,7 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
           {editingId === null ? 'New Server' : 'Edit Server'}
         </Text>
         <Text style={[styles.cardSub, { color: palette.textSubtle }]}>
-          Connect directly from your phone over LAN / Tailscale HTTP(S).
+          Connect directly from your phone over LAN / Tailscale HTTP(S). Requires Pi-hole v6.
         </Text>
 
         <Text style={[styles.label, { color: palette.textMuted }]}>Display Label</Text>
@@ -229,27 +224,6 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
             { color: palette.text, backgroundColor: palette.surfaceAlt, borderColor: palette.border },
           ]}
         />
-
-        <Text style={[styles.label, { color: palette.textMuted }]}>Pi-hole API Version</Text>
-        <View style={styles.segmentRow}>
-          {(['v6', 'v5'] as PiHoleApiVersion[]).map((ver) => (
-            <Pressable
-              key={ver}
-              onPress={() => setApiVersion(ver)}
-              style={[
-                styles.segmentBtn,
-                {
-                  borderColor: apiVersion === ver ? palette.text : palette.border,
-                  backgroundColor: apiVersion === ver ? palette.surface : palette.surfaceAlt,
-                },
-              ]}
-            >
-              <Text style={[styles.segmentText, { color: apiVersion === ver ? palette.text : palette.textMuted }]}>
-                {ver === 'v6' ? 'Pi-hole v6 (/api)' : 'Pi-hole v5 (/admin/api.php)'}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
 
         <Text style={[styles.label, { color: palette.textMuted }]}>Server Base URL</Text>
         <TextInput
@@ -267,12 +241,12 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
         />
 
         <Text style={[styles.label, { color: palette.textMuted }]}>
-          {apiVersion === 'v6' ? 'App Password / Web Password' : 'API Token'}
+          App Password / Web Password
         </Text>
         <TextInput
           value={tokenOrPassword}
           onChangeText={setTokenOrPassword}
-          placeholder={apiVersion === 'v6' ? 'Pi-hole v6 password' : 'Pi-hole v5 API token'}
+          placeholder="Leave empty if your Pi-hole has no password"
           placeholderTextColor={palette.textSubtle}
           secureTextEntry
           autoCapitalize="none"
@@ -413,22 +387,6 @@ const styles = StyleSheet.create({
   cardSub: {
     fontSize: 12,
     lineHeight: 17,
-  },
-  segmentRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  segmentBtn: {
-    flex: 1,
-    minHeight: 44,
-    borderWidth: 1,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmentText: {
-    fontSize: 13,
-    fontWeight: '700',
   },
   label: {
     fontSize: 12,

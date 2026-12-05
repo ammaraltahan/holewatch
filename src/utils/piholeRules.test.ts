@@ -36,7 +36,6 @@ test('mobile evaluateDomainAgainstRules prioritizes exact allowlist over regex d
       enabled: true,
       comment: '',
       createdAt: 0,
-      hitCount: 0,
     },
     {
       id: '2',
@@ -46,7 +45,6 @@ test('mobile evaluateDomainAgainstRules prioritizes exact allowlist over regex d
       enabled: true,
       comment: '',
       createdAt: 0,
-      hitCount: 0,
     },
   ];
 

@@ -1,17 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import { FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { RECENT_QUERIES_LENGTH, useGetQueriesQuery } from '../api/endpoints/queriesApi';
+import { QueryStatus } from '../components/QueryStatus';
+import { usePiholeQueryOptions } from '../hooks/usePiholeQueryOptions';
+import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { useAppDispatch, useAppSelector } from '../store';
-import { setSheetDomain, toggleLivePolling } from '../store/piholeSlice';
+import { selectIsLivePolling, setSheetDomain, toggleLivePolling } from '../store/piholeSlice';
 import type { AppPalette } from '../theme/colors';
 import type { QueryLogEntry, QueryOutcome } from '../types/pihole';
 import { filterQueries, formatRelativeTime } from '../utils/piholeRules';
 
 interface QueryLogScreenProps {
-  queries: QueryLogEntry[];
   palette: AppPalette;
-  refreshing: boolean;
-  onRefresh: () => void;
 }
 
 const STATUS_TABS: Array<{ key: 'all' | QueryOutcome; label: string }> = [
@@ -21,17 +22,31 @@ const STATUS_TABS: Array<{ key: 'all' | QueryOutcome; label: string }> = [
   { key: 'cached', label: 'Cached' },
 ];
 
-export function QueryLogScreen({ queries, palette, refreshing, onRefresh }: QueryLogScreenProps) {
+export function QueryLogScreen({ palette }: QueryLogScreenProps) {
   const dispatch = useAppDispatch();
-  const isLivePolling = useAppSelector((s) => s.piholeUi.isLivePolling);
+  const isLivePolling = useAppSelector(selectIsLivePolling);
+  const queriesQuery = useGetQueriesQuery({ length: RECENT_QUERIES_LENGTH }, usePiholeQueryOptions());
+  const { refreshing, onRefresh } = usePullToRefresh([queriesQuery.refetch]);
+  const queries = queriesQuery.data;
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | QueryOutcome>('all');
 
   const filtered = useMemo(
-    () => filterQueries(queries, { search, status: statusFilter }),
+    () => filterQueries(queries ?? [], { search, status: statusFilter }),
     [queries, search, statusFilter]
   );
+
+  if (!queries) {
+    return (
+      <QueryStatus
+        palette={palette}
+        isLoading={queriesQuery.isLoading}
+        error={queriesQuery.error}
+        onRetry={queriesQuery.refetch}
+      />
+    );
+  }
 
   const renderItem = ({ item }: { item: QueryLogEntry }) => {
     const statusColor =

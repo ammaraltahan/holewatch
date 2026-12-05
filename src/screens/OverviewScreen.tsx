@@ -1,31 +1,87 @@
 import React from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useAppDispatch, useAppSelector } from '../store';
-import { useSetBlockingMutation } from '../store/piholeApi';
+import { useGetBlockingQuery, useSetBlockingMutation } from '../api/endpoints/blockingApi';
+import { useGetDomainsQuery } from '../api/endpoints/domainsApi';
+import { RECENT_QUERIES_LENGTH, useGetQueriesQuery } from '../api/endpoints/queriesApi';
+import {
+  useGetHistoryQuery,
+  useGetSummaryQuery,
+  useGetTopClientsQuery,
+  useGetTopDomainsQuery,
+} from '../api/endpoints/statsApi';
+import { getErrorMessage } from '../api/errors';
+import { QueryStatus } from '../components/QueryStatus';
+import { TrafficChart } from '../components/TrafficChart';
+import { usePiholeQueryOptions } from '../hooks/usePiholeQueryOptions';
+import { usePullToRefresh } from '../hooks/usePullToRefresh';
+import { useAppDispatch } from '../store';
 import { setActionBanner, setSheetDomain } from '../store/piholeSlice';
 import type { AppPalette } from '../theme/colors';
-import type { TelemetrySnapshot } from '../types/pihole';
 import { formatNumber } from '../utils/piholeRules';
-import { TrafficChart } from '../components/TrafficChart';
+
+const TOP_LIST_COUNT = 6;
 
 interface OverviewScreenProps {
-  snapshot: TelemetrySnapshot;
   palette: AppPalette;
-  refreshing: boolean;
-  onRefresh: () => void;
 }
 
-export function OverviewScreen({ snapshot, palette, refreshing, onRefresh }: OverviewScreenProps) {
+export function OverviewScreen({ palette }: OverviewScreenProps) {
   const dispatch = useAppDispatch();
-  const profile = useAppSelector((s) => s.piholeUi.profile);
+  const options = usePiholeQueryOptions();
+
+  const summaryQuery = useGetSummaryQuery(undefined, options);
+  const blockingQuery = useGetBlockingQuery(undefined, options);
+  const historyQuery = useGetHistoryQuery(undefined, options);
+  const topBlockedQuery = useGetTopDomainsQuery({ blocked: true, count: TOP_LIST_COUNT }, options);
+  const topPermittedQuery = useGetTopDomainsQuery({ blocked: false, count: TOP_LIST_COUNT }, options);
+  const topClientsQuery = useGetTopClientsQuery({ count: TOP_LIST_COUNT }, options);
+  // Derived values only: shares the cache with the Rules and Queries tabs.
+  const { enabledRuleCount } = useGetDomainsQuery(undefined, {
+    ...options,
+    selectFromResult: ({ data }) => ({ enabledRuleCount: data?.filter((r) => r.enabled).length ?? 0 }),
+  });
+  const { avgReplyMs } = useGetQueriesQuery({ length: RECENT_QUERIES_LENGTH }, {
+    ...options,
+    selectFromResult: ({ data }) => ({
+      avgReplyMs: data?.length
+        ? Number((data.reduce((sum, q) => sum + q.replyTimeMs, 0) / data.length).toFixed(1))
+        : null,
+    }),
+  });
+
   const [setBlocking, { isLoading: isTogglingBlocking }] = useSetBlockingMutation();
-  const { summary } = snapshot;
+  const { refreshing, onRefresh } = usePullToRefresh([
+    summaryQuery.refetch,
+    blockingQuery.refetch,
+    historyQuery.refetch,
+    topBlockedQuery.refetch,
+    topPermittedQuery.refetch,
+    topClientsQuery.refetch,
+  ]);
+
+  const summary = summaryQuery.data;
+  // Until the first response arrives, assume blocking is on rather than flash "paused".
+  const blockingEnabled = blockingQuery.data?.enabled ?? true;
+  const blockingTimer = blockingQuery.data?.timerSeconds ?? null;
+  const topBlocked = topBlockedQuery.data ?? [];
+  const topPermitted = topPermittedQuery.data ?? [];
+  const topClients = topClientsQuery.data ?? [];
+
+  if (!summary) {
+    return (
+      <QueryStatus
+        palette={palette}
+        isLoading={summaryQuery.isLoading}
+        error={summaryQuery.error}
+        onRetry={summaryQuery.refetch}
+      />
+    );
+  }
 
   const handleBlockingAction = async (enabled: boolean, timerSeconds: number | null = null) => {
-    if (!profile) return;
     try {
-      await setBlocking({ profile, enabled, timerSeconds }).unwrap();
+      await setBlocking({ enabled, timerSeconds }).unwrap();
       if (enabled) {
         dispatch(setActionBanner('DNS blocking resumed'));
       } else if (timerSeconds) {
@@ -34,7 +90,7 @@ export function OverviewScreen({ snapshot, palette, refreshing, onRefresh }: Ove
         dispatch(setActionBanner('Blocking disabled until resumed'));
       }
     } catch (err) {
-      dispatch(setActionBanner(typeof err === 'string' ? err : 'Failed to update blocking state'));
+      dispatch(setActionBanner(getErrorMessage(err, 'Failed to update blocking state')));
     }
   };
 
@@ -48,27 +104,27 @@ export function OverviewScreen({ snapshot, palette, refreshing, onRefresh }: Ove
         style={[
           styles.controlCard,
           {
-            backgroundColor: summary.blocking.enabled ? palette.surface : palette.crimsonBg,
-            borderColor: summary.blocking.enabled ? palette.border : palette.crimsonBorder,
+            backgroundColor: blockingEnabled ? palette.surface : palette.crimsonBg,
+            borderColor: blockingEnabled ? palette.border : palette.crimsonBorder,
           },
         ]}
       >
         <View style={styles.controlHeader}>
           <View style={styles.controlTitleWrap}>
             <Ionicons
-              name={summary.blocking.enabled ? 'shield-checkmark' : 'shield-outline'}
+              name={blockingEnabled ? 'shield-checkmark' : 'shield-outline'}
               size={20}
-              color={summary.blocking.enabled ? palette.emerald : palette.crimson}
+              color={blockingEnabled ? palette.emerald : palette.crimson}
             />
             <View>
               <Text style={[styles.controlTitle, { color: palette.text }]}>
-                {summary.blocking.enabled ? 'DNS Filtering Active' : 'DNS Filtering Paused'}
+                {blockingEnabled ? 'DNS Filtering Active' : 'DNS Filtering Paused'}
               </Text>
               <Text style={[styles.controlSubtitle, { color: palette.textSubtle }]}>
-                {summary.blocking.enabled
+                {blockingEnabled
                   ? `${formatNumber(summary.domainsOnBlocklist)} gravity + custom rules`
-                  : summary.blocking.timerSeconds
-                  ? `Resumes in ${summary.blocking.timerSeconds}s`
+                  : blockingTimer
+                  ? `Resumes in ${blockingTimer}s`
                   : 'Disabled manually'}
               </Text>
             </View>
@@ -76,7 +132,7 @@ export function OverviewScreen({ snapshot, palette, refreshing, onRefresh }: Ove
         </View>
 
         <View style={styles.controlActions}>
-          {summary.blocking.enabled ? (
+          {blockingEnabled ? (
             <>
               <Pressable
                 onPress={() => handleBlockingAction(false, 300)}
@@ -118,7 +174,7 @@ export function OverviewScreen({ snapshot, palette, refreshing, onRefresh }: Ove
           <Text style={[styles.kpiLabel, { color: palette.textSubtle }]}>Total Queries</Text>
           <Text style={[styles.kpiValue, { color: palette.text }]}>{formatNumber(summary.totalQueries)}</Text>
           <Text style={[styles.kpiMeta, { color: palette.textMuted }]}>
-            {formatNumber(summary.queriesCached)} cached • {summary.avgLatencyMs}ms avg
+            {formatNumber(summary.queriesCached)} cached{avgReplyMs !== null ? ` • ${avgReplyMs}ms avg` : ''}
           </Text>
         </View>
 
@@ -150,21 +206,21 @@ export function OverviewScreen({ snapshot, palette, refreshing, onRefresh }: Ove
           <Text style={[styles.kpiLabel, { color: palette.textSubtle }]}>Active Clients</Text>
           <Text style={[styles.kpiValue, { color: palette.emerald }]}>{formatNumber(summary.activeClients)}</Text>
           <Text style={[styles.kpiMeta, { color: palette.textMuted }]}>
-            {snapshot.rules.filter((r) => r.enabled).length} custom rules
+            {enabledRuleCount} custom rules
           </Text>
         </View>
       </View>
 
       {/* Traffic Timeline */}
-      <TrafficChart history={snapshot.history} palette={palette} />
+      <TrafficChart history={historyQuery.data ?? []} palette={palette} />
 
       {/* Top Blocked Domains */}
       <View style={[styles.listCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
         <Text style={[styles.listTitle, { color: palette.text }]}>Top Blocked Domains</Text>
-        {snapshot.topBlocked.length === 0 ? (
+        {topBlocked.length === 0 ? (
           <Text style={[styles.emptyText, { color: palette.textSubtle }]}>No blocked queries recorded yet.</Text>
         ) : (
-          snapshot.topBlocked.map((item) => (
+          topBlocked.map((item) => (
             <Pressable
               key={item.domain}
               onPress={() => dispatch(setSheetDomain(item.domain))}
@@ -185,10 +241,10 @@ export function OverviewScreen({ snapshot, palette, refreshing, onRefresh }: Ove
           <Text style={[styles.listTitle, { color: palette.text }]}>Top Permitted Domains</Text>
           <Text style={[styles.hintText, { color: palette.textSubtle }]}>Tap to block</Text>
         </View>
-        {snapshot.topPermitted.length === 0 ? (
+        {topPermitted.length === 0 ? (
           <Text style={[styles.emptyText, { color: palette.textSubtle }]}>No permitted queries recorded yet.</Text>
         ) : (
-          snapshot.topPermitted.map((item) => (
+          topPermitted.map((item) => (
             <Pressable
               key={item.domain}
               onPress={() => dispatch(setSheetDomain(item.domain))}
@@ -209,10 +265,10 @@ export function OverviewScreen({ snapshot, palette, refreshing, onRefresh }: Ove
       {/* Top Clients */}
       <View style={[styles.listCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
         <Text style={[styles.listTitle, { color: palette.text }]}>Top Network Clients</Text>
-        {snapshot.topClients.length === 0 ? (
+        {topClients.length === 0 ? (
           <Text style={[styles.emptyText, { color: palette.textSubtle }]}>No client breakdown returned.</Text>
         ) : (
-          snapshot.topClients.map((client) => (
+          topClients.map((client) => (
             <View key={client.ip} style={[styles.listRow, { borderTopColor: palette.border }]}>
               <View style={styles.clientWrap}>
                 <Text style={[styles.clientName, { color: palette.text }]} numberOfLines={1}>
