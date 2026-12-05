@@ -14,14 +14,17 @@ import { store, useAppDispatch, useAppSelector } from './src/store';
 import { useGetSnapshotQuery, useSetBlockingMutation } from './src/store/piholeApi';
 import {
   hydrateState,
+  LEGACY_PROFILE_STORAGE_KEY,
   MobileTab,
-  PROFILE_STORAGE_KEY,
+  newProfileId,
+  type PersistedProfiles,
+  PROFILES_STORAGE_KEY,
   setActionBanner,
   setActiveTab,
   THEME_STORAGE_KEY,
 } from './src/store/piholeSlice';
 import { DARK_PALETTE, LIGHT_PALETTE } from './src/theme/colors';
-import type { ConnectionProfile } from './src/types/pihole';
+import type { ConnectionProfile, SavedProfile } from './src/types/pihole';
 
 const TABS: Array<{
   key: MobileTab;
@@ -47,24 +50,44 @@ function HoleWatchShell() {
 
   const palette = theme === 'dark' ? DARK_PALETTE : LIGHT_PALETTE;
 
+  const profiles = useAppSelector((s) => s.piholeUi.profiles);
+  const activeProfileId = useAppSelector((s) => s.piholeUi.activeProfileId);
+
   useEffect(() => {
     let mounted = true;
     Promise.all([
-      AsyncStorage.getItem(PROFILE_STORAGE_KEY).catch(() => null),
+      AsyncStorage.getItem(PROFILES_STORAGE_KEY).catch(() => null),
+      AsyncStorage.getItem(LEGACY_PROFILE_STORAGE_KEY).catch(() => null),
       AsyncStorage.getItem(THEME_STORAGE_KEY).catch(() => null),
-    ]).then(([rawProfile, rawTheme]) => {
+    ]).then(([rawProfiles, rawLegacy, rawTheme]) => {
       if (!mounted) return;
-      let parsedProfile: ConnectionProfile | undefined;
-      if (rawProfile) {
+      let saved: SavedProfile[] | undefined;
+      let activeId: string | undefined;
+      if (rawProfiles) {
         try {
-          parsedProfile = JSON.parse(rawProfile) as ConnectionProfile;
+          const parsed = JSON.parse(rawProfiles) as PersistedProfiles;
+          if (Array.isArray(parsed.profiles)) {
+            saved = parsed.profiles;
+            activeId = parsed.activeProfileId;
+          }
         } catch {
-          parsedProfile = undefined;
+          saved = undefined;
+        }
+      } else if (rawLegacy) {
+        // Migrate the old single-profile format into the saved list.
+        try {
+          const legacy = JSON.parse(rawLegacy) as ConnectionProfile;
+          const migrated: SavedProfile = { ...legacy, id: newProfileId() };
+          saved = [migrated];
+          activeId = migrated.id;
+        } catch {
+          saved = undefined;
         }
       }
       dispatch(
         hydrateState({
-          profile: parsedProfile,
+          profiles: saved,
+          activeProfileId: activeId,
           theme: rawTheme === 'dark' || rawTheme === 'light' ? rawTheme : undefined,
         })
       );
@@ -73,6 +96,15 @@ function HoleWatchShell() {
       mounted = false;
     };
   }, [dispatch]);
+
+  // Persist the saved servers whenever the list or the active one changes.
+  useEffect(() => {
+    if (!hydrated) return;
+    const payload: PersistedProfiles = { profiles, activeProfileId };
+    AsyncStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(payload)).catch(() => {
+      // ignore storage failures
+    });
+  }, [hydrated, profiles, activeProfileId]);
 
   useEffect(() => {
     if (!actionBanner) return;

@@ -10,6 +10,11 @@ export interface ConnectionProfile {
   pollIntervalMs: number;
 }
 
+/** A connection profile persisted in the app's list of saved servers. */
+export interface SavedProfile extends ConnectionProfile {
+  id: string;
+}
+
 export interface BlockingState {
   enabled: boolean;
   timerSeconds: number | null;
