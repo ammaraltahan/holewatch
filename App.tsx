@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,6 +10,7 @@ import { ConnectionScreen } from './src/screens/ConnectionScreen';
 import { OverviewScreen } from './src/screens/OverviewScreen';
 import { QueryLogScreen } from './src/screens/QueryLogScreen';
 import { RulesScreen } from './src/screens/RulesScreen';
+import { deleteProfileSecret, getProfileSecret, setProfileSecret } from './src/services/secretStore';
 import { store, useAppDispatch, useAppSelector } from './src/store';
 import { useGetSnapshotQuery, useSetBlockingMutation } from './src/store/piholeApi';
 import {
@@ -52,6 +53,11 @@ function HoleWatchShell() {
 
   const profiles = useAppSelector((s) => s.piholeUi.profiles);
   const activeProfileId = useAppSelector((s) => s.piholeUi.activeProfileId);
+  // Secrets as last written to secure storage, keyed by profile id.
+  const persistedSecrets = useRef<Map<string, string> | null>(null);
+  const hadLegacyProfile = useRef(false);
+  // Serializes storage writes so an older save can never land after a newer one.
+  const persistQueue = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     let mounted = true;
@@ -59,8 +65,9 @@ function HoleWatchShell() {
       AsyncStorage.getItem(PROFILES_STORAGE_KEY).catch(() => null),
       AsyncStorage.getItem(LEGACY_PROFILE_STORAGE_KEY).catch(() => null),
       AsyncStorage.getItem(THEME_STORAGE_KEY).catch(() => null),
-    ]).then(([rawProfiles, rawLegacy, rawTheme]) => {
+    ]).then(async ([rawProfiles, rawLegacy, rawTheme]) => {
       if (!mounted) return;
+      hadLegacyProfile.current = rawLegacy !== null;
       let saved: SavedProfile[] | undefined;
       let activeId: string | undefined;
       if (rawProfiles) {
@@ -84,6 +91,25 @@ function HoleWatchShell() {
           saved = undefined;
         }
       }
+
+      // Passwords live in secure storage, not in the AsyncStorage JSON. A
+      // profile that still carries a plaintext password (older app versions)
+      // is left out of `known`, so the persist effect below moves it into
+      // secure storage and rewrites the JSON without it.
+      const known = new Map<string, string>();
+      if (saved) {
+        saved = await Promise.all(
+          saved.map(async (p) => {
+            if (p.tokenOrPassword) return p;
+            const secret = await getProfileSecret(p.id);
+            known.set(p.id, secret);
+            return { ...p, tokenOrPassword: secret };
+          })
+        );
+      }
+      if (!mounted) return;
+      persistedSecrets.current = known;
+
       dispatch(
         hydrateState({
           profiles: saved,
@@ -98,10 +124,36 @@ function HoleWatchShell() {
   }, [dispatch]);
 
   // Persist the saved servers whenever the list or the active one changes.
+  // Passwords go to secure storage; the AsyncStorage JSON never holds them.
   useEffect(() => {
-    if (!hydrated) return;
-    const payload: PersistedProfiles = { profiles, activeProfileId };
-    AsyncStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(payload)).catch(() => {
+    if (!hydrated || !persistedSecrets.current) return;
+    const previous = persistedSecrets.current;
+    const next = new Map(profiles.map((p) => [p.id, p.tokenOrPassword] as const));
+    persistedSecrets.current = next;
+
+    const persist = async () => {
+      for (const [id, secret] of next) {
+        if (previous.get(id) !== secret) {
+          await setProfileSecret(id, secret).catch(() => {
+            // ignore storage failures; the user can re-enter the password
+          });
+        }
+      }
+      for (const id of previous.keys()) {
+        if (!next.has(id)) await deleteProfileSecret(id);
+      }
+      const payload: PersistedProfiles = {
+        profiles: profiles.map((p) => ({ ...p, tokenOrPassword: '' })),
+        activeProfileId,
+      };
+      await AsyncStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(payload));
+      if (hadLegacyProfile.current) {
+        // The v1 key stored the password in plain text; it has been migrated.
+        await AsyncStorage.removeItem(LEGACY_PROFILE_STORAGE_KEY);
+        hadLegacyProfile.current = false;
+      }
+    };
+    persistQueue.current = persistQueue.current.then(persist).catch(() => {
       // ignore storage failures
     });
   }, [hydrated, profiles, activeProfileId]);
