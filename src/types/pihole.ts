@@ -1,9 +1,14 @@
-export type PiHoleApiVersion = 'v6' | 'v5';
+/**
+ * App-level domain models. These are what screens and components consume;
+ * raw Pi-hole API response shapes live in `src/api/piholeDtos.ts` and are
+ * mapped to these models by each endpoint's `transformResponse`.
+ */
 
 export interface ConnectionProfile {
   label: string;
+  /** Normalized server origin, e.g. `http://192.168.1.10` (no trailing slash, no `/api`). */
   baseUrl: string;
-  apiVersion: PiHoleApiVersion;
+  /** Pi-hole web / app password. Empty when the server has no password. */
   tokenOrPassword: string;
   pollIntervalMs: number;
 }
@@ -15,8 +20,8 @@ export interface SavedProfile extends ConnectionProfile {
 
 export interface BlockingState {
   enabled: boolean;
+  /** Seconds until blocking flips back, or null when no timer is running. */
   timerSeconds: number | null;
-  statusText: 'enabled' | 'disabled';
 }
 
 export interface SummaryStats {
@@ -27,9 +32,6 @@ export interface SummaryStats {
   activeClients: number;
   queriesCached: number;
   queriesForwarded: number;
-  avgLatencyMs: number;
-  blocking: BlockingState;
-  updatedAt: number;
 }
 
 export interface HistoryBucket {
@@ -67,7 +69,6 @@ export interface DomainRule {
   enabled: boolean;
   comment: string;
   createdAt: number;
-  hitCount: number;
 }
 
 export interface TopDomainItem {
@@ -79,14 +80,4 @@ export interface TopClientItem {
   ip: string;
   name: string;
   count: number;
-}
-
-export interface TelemetrySnapshot {
-  summary: SummaryStats;
-  history: HistoryBucket[];
-  topBlocked: TopDomainItem[];
-  topPermitted: TopDomainItem[];
-  topClients: TopClientItem[];
-  recentQueries: QueryLogEntry[];
-  rules: DomainRule[];
 }

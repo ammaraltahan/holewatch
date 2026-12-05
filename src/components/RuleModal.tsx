@@ -10,7 +10,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useAddRuleMutation } from '../store/piholeApi';
+import { useAddDomainMutation } from '../api/endpoints/domainsApi';
+import { getErrorMessage } from '../api/errors';
 import { useAppDispatch, useAppSelector } from '../store';
 import { setActionBanner, setSheetDomain } from '../store/piholeSlice';
 import type { AppPalette } from '../theme/colors';
@@ -24,8 +25,7 @@ interface RuleModalProps {
 export function RuleModal({ palette }: RuleModalProps) {
   const dispatch = useAppDispatch();
   const sheetDomain = useAppSelector((s) => s.piholeUi.sheetDomain);
-  const profile = useAppSelector((s) => s.piholeUi.profile);
-  const [addRule, { isLoading }] = useAddRuleMutation();
+  const [addRule, { isLoading }] = useAddDomainMutation();
 
   const [type, setType] = useState<RuleType>('deny');
   const [kind, setKind] = useState<RuleKind>('exact');
@@ -60,7 +60,6 @@ export function RuleModal({ palette }: RuleModalProps) {
   };
 
   const handleSubmit = async () => {
-    if (!profile) return;
     if (!validation.valid) {
       setErrorMsg(validation.error ?? 'Check your domain or regex pattern.');
       return;
@@ -68,7 +67,6 @@ export function RuleModal({ palette }: RuleModalProps) {
 
     try {
       await addRule({
-        profile,
         domain: validation.normalized,
         type,
         kind,
@@ -84,7 +82,7 @@ export function RuleModal({ palette }: RuleModalProps) {
       );
       dispatch(setSheetDomain(null));
     } catch (err) {
-      setErrorMsg(typeof err === 'string' ? err : err instanceof Error ? err.message : 'Failed to save rule.');
+      setErrorMsg(getErrorMessage(err, 'Failed to save rule.'));
     }
   };
 

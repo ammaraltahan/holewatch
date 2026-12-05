@@ -12,8 +12,9 @@ import { QueryLogScreen } from './src/screens/QueryLogScreen';
 import { RulesScreen } from './src/screens/RulesScreen';
 import { deleteProfileSecret, getProfileSecret, setProfileSecret } from './src/services/secretStore';
 import { store, useAppDispatch, useAppSelector } from './src/store';
-import { skipToken } from '@reduxjs/toolkit/query/react';
-import { useGetSnapshotQuery, useSetBlockingMutation } from './src/store/piholeApi';
+import { useGetBlockingQuery, useSetBlockingMutation } from './src/api/endpoints/blockingApi';
+import { getErrorMessage } from './src/api/errors';
+import { usePiholeQueryOptions } from './src/hooks/usePiholeQueryOptions';
 import {
   hydrateState,
   LEGACY_PROFILE_STORAGE_KEY,
@@ -46,7 +47,6 @@ function HoleWatchShell() {
   const activeTab = useAppSelector((s) => s.piholeUi.activeTab);
   const profile = useAppSelector((s) => s.piholeUi.profile);
   const theme = useAppSelector((s) => s.piholeUi.theme);
-  const isLivePolling = useAppSelector((s) => s.piholeUi.isLivePolling);
   const actionBanner = useAppSelector((s) => s.piholeUi.actionBanner);
   const hydrated = useAppSelector((s) => s.piholeUi.hydrated);
 
@@ -165,32 +165,20 @@ function HoleWatchShell() {
     return () => clearTimeout(timer);
   }, [actionBanner, dispatch]);
 
-  const {
-    data: snapshot,
-    error: queryError,
-    isLoading,
-    isFetching,
-    refetch,
-  } = useGetSnapshotQuery(hydrated && profile ? profile : skipToken, {
-    pollingInterval: isLivePolling && profile ? profile.pollIntervalMs : 0,
-    refetchOnFocus: true,
-    refetchOnReconnect: true,
-  });
+  const { data: blocking } = useGetBlockingQuery(undefined, usePiholeQueryOptions());
 
   const [setBlocking, { isLoading: isTogglingBlocking }] = useSetBlockingMutation();
-  const isBlockingEnabled = snapshot?.summary.blocking.enabled ?? true;
+  const isBlockingEnabled = blocking?.enabled ?? true;
 
   const handleQuickToggleBlocking = async () => {
-    if (!profile) return;
     try {
       await setBlocking({
-        profile,
         enabled: !isBlockingEnabled,
         timerSeconds: null,
       }).unwrap();
       dispatch(setActionBanner(!isBlockingEnabled ? 'DNS blocking enabled' : 'DNS blocking paused'));
     } catch (err) {
-      dispatch(setActionBanner(typeof err === 'string' ? err : 'Failed to toggle blocking'));
+      dispatch(setActionBanner(getErrorMessage(err, 'Failed to toggle blocking')));
     }
   };
 
@@ -214,7 +202,7 @@ function HoleWatchShell() {
 
         <Pressable
           onPress={handleQuickToggleBlocking}
-          disabled={isTogglingBlocking || !snapshot}
+          disabled={isTogglingBlocking || !blocking}
           style={[
             styles.shieldChip,
             {
@@ -242,7 +230,11 @@ function HoleWatchShell() {
 
       {/* Main Content */}
       <View style={styles.content}>
-        {activeTab === 'connection' ? (
+        {!hydrated ? (
+          <View style={styles.centerBox}>
+            <ActivityIndicator size="large" color={palette.emerald} />
+          </View>
+        ) : activeTab === 'connection' ? (
           <ConnectionScreen palette={palette} />
         ) : !profile ? (
           <View style={styles.centerBox}>
@@ -260,46 +252,12 @@ function HoleWatchShell() {
               </Pressable>
             </View>
           </View>
-        ) : !snapshot && isLoading ? (
-          <View style={styles.centerBox}>
-            <ActivityIndicator size="large" color={palette.emerald} />
-            <Text style={[styles.loadingText, { color: palette.textSubtle }]}>Connecting to Pi-hole...</Text>
-          </View>
-        ) : !snapshot ? (
-          <View style={styles.centerBox}>
-            <Ionicons name="alert-circle-outline" size={34} color={palette.crimson} />
-            <Text style={[styles.errorTitle, { color: palette.text }]}>Unable to load telemetry</Text>
-            <Text style={[styles.errorSub, { color: palette.textSubtle }]}>
-              {typeof queryError === 'string' ? queryError : 'Verify your Pi-hole server URL and token.'}
-            </Text>
-            <View style={styles.errorActions}>
-              <Pressable onPress={() => refetch()} style={[styles.retryBtn, { backgroundColor: palette.emerald }]}>
-                <Text style={styles.retryText}>Retry</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => dispatch(setActiveTab('connection'))}
-                style={[styles.settingsBtn, { borderColor: palette.border, backgroundColor: palette.surface }]}
-              >
-                <Text style={[styles.settingsBtnText, { color: palette.text }]}>Connection</Text>
-              </Pressable>
-            </View>
-          </View>
         ) : activeTab === 'overview' ? (
-          <OverviewScreen
-            snapshot={snapshot}
-            palette={palette}
-            refreshing={isFetching && !isLoading}
-            onRefresh={refetch}
-          />
+          <OverviewScreen palette={palette} />
         ) : activeTab === 'queries' ? (
-          <QueryLogScreen
-            queries={snapshot.recentQueries}
-            palette={palette}
-            refreshing={isFetching && !isLoading}
-            onRefresh={refetch}
-          />
+          <QueryLogScreen palette={palette} />
         ) : (
-          <RulesScreen rules={snapshot.rules} palette={palette} />
+          <RulesScreen palette={palette} />
         )}
 
         {actionBanner && (
@@ -415,9 +373,6 @@ const styles = StyleSheet.create({
     padding: 24,
     gap: 10,
   },
-  loadingText: {
-    fontSize: 14,
-  },
   errorTitle: {
     fontSize: 16,
     fontWeight: '700',
@@ -439,16 +394,6 @@ const styles = StyleSheet.create({
   },
   retryText: {
     color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  settingsBtn: {
-    minHeight: 44,
-    paddingHorizontal: 18,
-    borderRadius: 10,
-    borderWidth: 1,
-    justifyContent: 'center',
-  },
-  settingsBtnText: {
     fontWeight: '700',
   },
   toast: {
