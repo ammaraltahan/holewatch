@@ -13,28 +13,37 @@ export function newProfileId(): string {
   return `p_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export const DEFAULT_PROFILE: SavedProfile = {
-  id: 'default',
-  mode: 'sandbox',
-  label: 'Home Network Pi-hole',
-  baseUrl: '',
-  apiVersion: 'v6',
-  tokenOrPassword: '',
-  pollIntervalMs: 3000,
-};
+export const DEFAULT_POLL_INTERVAL_MS = 3000;
 
 export interface PersistedProfiles {
   profiles: SavedProfile[];
-  activeProfileId: string;
+  activeProfileId: string | null;
+}
+
+/**
+ * Normalizes a profile read from storage. Older app versions also stored a
+ * built-in "sandbox" profile with no server URL; those have no Pi-hole to talk
+ * to, so they are dropped (returns null).
+ */
+function normalizeStoredProfile(raw: Partial<SavedProfile>): SavedProfile | null {
+  if (!raw.baseUrl) return null;
+  return {
+    id: raw.id || newProfileId(),
+    label: raw.label || 'Pi-hole',
+    baseUrl: raw.baseUrl,
+    apiVersion: raw.apiVersion === 'v5' ? 'v5' : 'v6',
+    tokenOrPassword: raw.tokenOrPassword ?? '',
+    pollIntervalMs: raw.pollIntervalMs || DEFAULT_POLL_INTERVAL_MS,
+  };
 }
 
 export interface PiHoleUiState {
   activeTab: MobileTab;
-  /** All saved Pi-hole servers. Always has at least one entry. */
+  /** All saved Pi-hole servers. Empty until the user adds one. */
   profiles: SavedProfile[];
-  activeProfileId: string;
-  /** The active profile (kept in sync with `profiles` / `activeProfileId`). */
-  profile: SavedProfile;
+  activeProfileId: string | null;
+  /** The active profile, or null when no server is saved. */
+  profile: SavedProfile | null;
   theme: 'light' | 'dark';
   isLivePolling: boolean;
   sheetDomain: string | null;
@@ -44,9 +53,9 @@ export interface PiHoleUiState {
 
 const initialState: PiHoleUiState = {
   activeTab: 'overview',
-  profiles: [DEFAULT_PROFILE],
-  activeProfileId: DEFAULT_PROFILE.id,
-  profile: DEFAULT_PROFILE,
+  profiles: [],
+  activeProfileId: null,
+  profile: null,
   theme: 'light',
   isLivePolling: true,
   sheetDomain: null,
@@ -55,11 +64,8 @@ const initialState: PiHoleUiState = {
 };
 
 function syncActive(state: PiHoleUiState) {
-  if (state.profiles.length === 0) {
-    state.profiles = [{ ...DEFAULT_PROFILE, id: newProfileId() }];
-  }
-  const active = state.profiles.find((p) => p.id === state.activeProfileId) ?? state.profiles[0];
-  state.activeProfileId = active.id;
+  const active = state.profiles.find((p) => p.id === state.activeProfileId) ?? state.profiles[0] ?? null;
+  state.activeProfileId = active?.id ?? null;
   state.profile = active;
 }
 
@@ -70,17 +76,23 @@ export const piholeUiSlice = createSlice({
     hydrateState(
       state,
       action: PayloadAction<{
-        profiles?: SavedProfile[];
-        activeProfileId?: string;
+        profiles?: Partial<SavedProfile>[];
+        activeProfileId?: string | null;
         theme?: 'light' | 'dark';
       }>
     ) {
       const { profiles, activeProfileId, theme } = action.payload;
-      if (profiles && profiles.length > 0) {
-        state.profiles = profiles.map((p) => ({ ...DEFAULT_PROFILE, ...p, id: p.id || newProfileId() }));
-        state.activeProfileId = activeProfileId ?? state.profiles[0].id;
+      if (profiles) {
+        state.profiles = profiles
+          .map(normalizeStoredProfile)
+          .filter((p): p is SavedProfile => p !== null);
+        state.activeProfileId = activeProfileId ?? null;
       }
       syncActive(state);
+      if (!state.profile) {
+        // Nothing to monitor yet: start on the Connect tab.
+        state.activeTab = 'connection';
+      }
       if (theme === 'light' || theme === 'dark') {
         state.theme = theme;
       }

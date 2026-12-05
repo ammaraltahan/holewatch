@@ -2,8 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppDispatch, useAppSelector } from '../store';
-import { useSimulateLookupMutation } from '../store/piholeApi';
-import { setActionBanner, setSheetDomain, toggleLivePolling } from '../store/piholeSlice';
+import { setSheetDomain, toggleLivePolling } from '../store/piholeSlice';
 import type { AppPalette } from '../theme/colors';
 import type { QueryLogEntry, QueryOutcome } from '../types/pihole';
 import { filterQueries, formatRelativeTime } from '../utils/piholeRules';
@@ -24,30 +23,15 @@ const STATUS_TABS: Array<{ key: 'all' | QueryOutcome; label: string }> = [
 
 export function QueryLogScreen({ queries, palette, refreshing, onRefresh }: QueryLogScreenProps) {
   const dispatch = useAppDispatch();
-  const profile = useAppSelector((s) => s.piholeUi.profile);
   const isLivePolling = useAppSelector((s) => s.piholeUi.isLivePolling);
-  const [simulateLookup, { isLoading: isSimulating }] = useSimulateLookupMutation();
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | QueryOutcome>('all');
-  const [testDomain, setTestDomain] = useState('');
 
   const filtered = useMemo(
     () => filterQueries(queries, { search, status: statusFilter }),
     [queries, search, statusFilter]
   );
-
-  const handleSimulate = async () => {
-    const clean = testDomain.trim();
-    if (!clean) return;
-    try {
-      const entry = await simulateLookup({ domain: clean }).unwrap();
-      dispatch(setActionBanner(`DNS lookup: ${entry.domain} -> ${entry.status.toUpperCase()}`));
-      setTestDomain('');
-    } catch (err) {
-      dispatch(setActionBanner(typeof err === 'string' ? err : 'Invalid domain for DNS lookup'));
-    }
-  };
 
   const renderItem = ({ item }: { item: QueryLogEntry }) => {
     const statusColor =
@@ -161,29 +145,6 @@ export function QueryLogScreen({ queries, palette, refreshing, onRefresh }: Quer
           })}
         </View>
 
-        {profile.mode === 'sandbox' && (
-          <View style={styles.simRow}>
-            <TextInput
-              value={testDomain}
-              onChangeText={setTestDomain}
-              placeholder="Test DNS query (e.g. ads.tracker.io)"
-              placeholderTextColor={palette.textSubtle}
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={[
-                styles.simInput,
-                { color: palette.text, backgroundColor: palette.surfaceAlt, borderColor: palette.border },
-              ]}
-            />
-            <Pressable
-              onPress={handleSimulate}
-              disabled={isSimulating || !testDomain.trim()}
-              style={[styles.simBtn, { backgroundColor: palette.emerald, opacity: testDomain.trim() ? 1 : 0.5 }]}
-            >
-              <Text style={styles.simBtnText}>Lookup</Text>
-            </Pressable>
-          </View>
-        )}
       </View>
 
       <FlatList
@@ -260,31 +221,6 @@ const styles = StyleSheet.create({
   },
   filterTabText: {
     fontSize: 12,
-    fontWeight: '700',
-  },
-  simRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  simInput: {
-    flex: 1,
-    minHeight: 44,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    fontSize: 13,
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-  },
-  simBtn: {
-    minHeight: 44,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  simBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
     fontWeight: '700',
   },
   listContent: {

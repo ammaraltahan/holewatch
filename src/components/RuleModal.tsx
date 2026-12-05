@@ -60,6 +60,7 @@ export function RuleModal({ palette }: RuleModalProps) {
   };
 
   const handleSubmit = async () => {
+    if (!profile) return;
     if (!validation.valid) {
       setErrorMsg(validation.error ?? 'Check your domain or regex pattern.');
       return;
