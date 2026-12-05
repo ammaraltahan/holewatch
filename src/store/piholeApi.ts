@@ -5,12 +5,10 @@ import {
   fetchRemoteSnapshot,
   setRemoteBlocking,
 } from '../services/piholeDirectApi';
-import { piholeSandbox } from '../services/piholeSandbox';
 import type {
   BlockingState,
   ConnectionProfile,
   DomainRule,
-  QueryLogEntry,
   RuleKind,
   RuleType,
   TelemetrySnapshot,
@@ -28,10 +26,7 @@ export const piholeApi = createApi({
     getSnapshot: builder.query<TelemetrySnapshot, ConnectionProfile>({
       async queryFn(profile) {
         try {
-          if (profile.mode === 'remote') {
-            return { data: await fetchRemoteSnapshot(profile) };
-          }
-          return { data: piholeSandbox.getSnapshot() };
+          return { data: await fetchRemoteSnapshot(profile) };
         } catch (err) {
           return { error: toErrorMessage(err, 'Unable to reach Pi-hole API.') };
         }
@@ -42,10 +37,7 @@ export const piholeApi = createApi({
     testConnection: builder.mutation<TelemetrySnapshot, ConnectionProfile>({
       async queryFn(profile) {
         try {
-          if (profile.mode === 'remote') {
-            return { data: await fetchRemoteSnapshot(profile) };
-          }
-          return { data: piholeSandbox.getSnapshot() };
+          return { data: await fetchRemoteSnapshot(profile) };
         } catch (err) {
           return { error: toErrorMessage(err, 'Unable to connect to Pi-hole server.') };
         }
@@ -58,10 +50,7 @@ export const piholeApi = createApi({
     >({
       async queryFn({ profile, enabled, timerSeconds = null }) {
         try {
-          if (profile.mode === 'remote') {
-            return { data: await setRemoteBlocking(profile, enabled, timerSeconds) };
-          }
-          return { data: piholeSandbox.setBlocking(enabled, timerSeconds) };
+          return { data: await setRemoteBlocking(profile, enabled, timerSeconds) };
         } catch (err) {
           return { error: toErrorMessage(err, 'Failed to update blocking state.') };
         }
@@ -86,47 +75,15 @@ export const piholeApi = createApi({
     }),
 
     addRule: builder.mutation<
-      DomainRule | { ok: true },
+      { ok: true },
       { profile: ConnectionProfile; domain: string; type: RuleType; kind: RuleKind; comment?: string }
     >({
       async queryFn({ profile, domain, type, kind, comment = '' }) {
         try {
-          if (profile.mode === 'remote') {
-            await addRemoteRule(profile, domain, type, kind, comment);
-            return { data: { ok: true } };
-          }
-          return { data: piholeSandbox.addRule(domain, type, kind, comment) };
+          await addRemoteRule(profile, domain, type, kind, comment);
+          return { data: { ok: true } };
         } catch (err) {
           return { error: toErrorMessage(err, 'Failed to add domain rule.') };
-        }
-      },
-      invalidatesTags: ['Rules', 'Telemetry'],
-    }),
-
-    toggleRule: builder.mutation<DomainRule, { profile: ConnectionProfile; id: string; enabled: boolean }>({
-      async queryFn({ profile, id, enabled }) {
-        try {
-          if (profile.mode === 'remote') {
-            return { error: 'Toggling rules in-place is only supported in Sandbox mode. Delete and re-add on remote Pi-hole.' };
-          }
-          return { data: piholeSandbox.toggleRule(id, enabled) };
-        } catch (err) {
-          return { error: toErrorMessage(err, 'Failed to toggle rule.') };
-        }
-      },
-      async onQueryStarted({ profile, id, enabled }, { dispatch, queryFulfilled }) {
-        const patchResult = dispatch(
-          piholeApi.util.updateQueryData('getSnapshot', profile, (draft) => {
-            const rule = draft.rules.find((r) => r.id === id);
-            if (rule) {
-              rule.enabled = enabled;
-            }
-          })
-        );
-        try {
-          await queryFulfilled;
-        } catch {
-          patchResult.undo();
         }
       },
       invalidatesTags: ['Rules', 'Telemetry'],
@@ -138,11 +95,7 @@ export const piholeApi = createApi({
     >({
       async queryFn({ profile, rule }) {
         try {
-          if (profile.mode === 'remote') {
-            await deleteRemoteRule(profile, rule.domain, rule.type, rule.kind);
-            return { data: { ok: true } };
-          }
-          piholeSandbox.deleteRule(rule.id);
+          await deleteRemoteRule(profile, rule.domain, rule.type, rule.kind);
           return { data: { ok: true } };
         } catch (err) {
           return { error: toErrorMessage(err, 'Failed to delete domain rule.') };
@@ -151,16 +104,6 @@ export const piholeApi = createApi({
       invalidatesTags: ['Rules', 'Telemetry'],
     }),
 
-    simulateLookup: builder.mutation<QueryLogEntry, { domain: string; clientIp?: string }>({
-      async queryFn({ domain, clientIp }) {
-        try {
-          return { data: piholeSandbox.simulateQuery(domain, clientIp) };
-        } catch (err) {
-          return { error: toErrorMessage(err, 'Unable to simulate DNS lookup.') };
-        }
-      },
-      invalidatesTags: ['Telemetry'],
-    }),
   }),
 });
 
@@ -169,7 +112,5 @@ export const {
   useTestConnectionMutation,
   useSetBlockingMutation,
   useAddRuleMutation,
-  useToggleRuleMutation,
   useDeleteRuleMutation,
-  useSimulateLookupMutation,
 } = piholeApi;

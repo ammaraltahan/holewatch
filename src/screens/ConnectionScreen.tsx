@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppDispatch, useAppSelector } from '../store';
 import { useTestConnectionMutation } from '../store/piholeApi';
 import {
-  DEFAULT_PROFILE,
+  DEFAULT_POLL_INTERVAL_MS,
   deleteProfile,
   newProfileId,
   saveProfile,
@@ -15,7 +15,7 @@ import {
   toggleTheme,
 } from '../store/piholeSlice';
 import type { AppPalette } from '../theme/colors';
-import type { ConnectionMode, PiHoleApiVersion, SavedProfile } from '../types/pihole';
+import type { PiHoleApiVersion, SavedProfile } from '../types/pihole';
 import { validateConnectionUrl } from '../utils/piholeRules';
 
 interface ConnectionScreenProps {
@@ -32,20 +32,18 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
   const theme = useAppSelector((s) => s.piholeUi.theme);
   const [testConnection, { isLoading: isTesting }] = useTestConnectionMutation();
 
-  const [mode, setMode] = useState<ConnectionMode>(profile.mode);
-  const [label, setLabel] = useState(profile.label);
-  const [baseUrl, setBaseUrl] = useState(profile.baseUrl);
-  const [apiVersion, setApiVersion] = useState<PiHoleApiVersion>(profile.apiVersion);
-  const [tokenOrPassword, setTokenOrPassword] = useState(profile.tokenOrPassword);
-  const [pollIntervalMs, setPollIntervalMs] = useState(profile.pollIntervalMs);
+  const [label, setLabel] = useState(profile?.label ?? '');
+  const [baseUrl, setBaseUrl] = useState(profile?.baseUrl ?? '');
+  const [apiVersion, setApiVersion] = useState<PiHoleApiVersion>(profile?.apiVersion ?? 'v6');
+  const [tokenOrPassword, setTokenOrPassword] = useState(profile?.tokenOrPassword ?? '');
+  const [pollIntervalMs, setPollIntervalMs] = useState(profile?.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS);
   // Id of the saved profile being edited; null means "new server".
-  const [editingId, setEditingId] = useState<string | null>(profile.id);
+  const [editingId, setEditingId] = useState<string | null>(profile?.id ?? null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const loadIntoForm = (p: SavedProfile) => {
     setEditingId(p.id);
-    setMode(p.mode);
     setLabel(p.label);
     setBaseUrl(p.baseUrl);
     setApiVersion(p.apiVersion);
@@ -55,19 +53,26 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
 
   // Follow the active profile whenever it changes (switch, save, delete).
   useEffect(() => {
-    loadIntoForm(profile);
+    if (profile) {
+      loadIntoForm(profile);
+    } else {
+      resetForm();
+    }
   }, [profile]);
 
-  const handleNewServer = () => {
-    setErrorMsg(null);
-    setStatusMsg(null);
+  const resetForm = () => {
     setEditingId(null);
-    setMode('remote');
     setLabel('');
     setBaseUrl('');
     setApiVersion('v6');
     setTokenOrPassword('');
-    setPollIntervalMs(DEFAULT_PROFILE.pollIntervalMs);
+    setPollIntervalMs(DEFAULT_POLL_INTERVAL_MS);
+  };
+
+  const handleNewServer = () => {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    resetForm();
   };
 
   const handleSelect = (p: SavedProfile) => {
@@ -78,14 +83,10 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
       return;
     }
     dispatch(selectProfile(p.id));
-    dispatch(setActionBanner(`Switched to ${p.mode === 'sandbox' ? 'Local Sandbox' : p.label}`));
+    dispatch(setActionBanner(`Switched to ${p.label}`));
   };
 
   const handleDelete = (p: SavedProfile) => {
-    if (profiles.length <= 1) {
-      setErrorMsg('At least one server profile is required.');
-      return;
-    }
     Alert.alert('Delete server?', `Remove "${p.label}" from saved servers?`, [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -100,31 +101,17 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
   };
 
   const buildCandidateProfile = (): SavedProfile | null => {
-    const id = editingId ?? newProfileId();
-    if (mode === 'remote') {
-      const checked = validateConnectionUrl(baseUrl);
-      if (!checked.valid) {
-        setErrorMsg(checked.error ?? 'Enter a valid Pi-hole URL.');
-        return null;
-      }
-      return {
-        id,
-        mode,
-        label: label.trim() || 'Remote Pi-hole',
-        baseUrl: checked.normalized,
-        apiVersion,
-        tokenOrPassword,
-        pollIntervalMs,
-      };
+    const checked = validateConnectionUrl(baseUrl);
+    if (!checked.valid) {
+      setErrorMsg(checked.error ?? 'Enter a valid Pi-hole URL.');
+      return null;
     }
-
     return {
-      id,
-      mode: 'sandbox',
-      label: label.trim() || DEFAULT_PROFILE.label,
-      baseUrl: '',
+      id: editingId ?? newProfileId(),
+      label: label.trim() || 'Pi-hole',
+      baseUrl: checked.normalized,
       apiVersion,
-      tokenOrPassword: '',
+      tokenOrPassword,
       pollIntervalMs,
     };
   };
@@ -137,7 +124,7 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
 
     const isNew = editingId === null;
     dispatch(saveProfile(candidate));
-    dispatch(setActionBanner(`Active target: ${candidate.mode === 'sandbox' ? 'Local Sandbox' : candidate.baseUrl}`));
+    dispatch(setActionBanner(`Active target: ${candidate.baseUrl}`));
     setStatusMsg(isNew ? 'Server added.' : 'Connection profile saved.');
   };
 
@@ -181,6 +168,11 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
             <Text style={[styles.addBtnText, { color: palette.emerald }]}>Add server</Text>
           </Pressable>
         </View>
+        {profiles.length === 0 && (
+          <Text style={[styles.cardSub, { color: palette.textSubtle }]}>
+            No servers yet. Add your Pi-hole below to start monitoring it.
+          </Text>
+        )}
         {profiles.map((p) => {
           const isActive = p.id === activeProfileId;
           const isEditing = p.id === editingId;
@@ -206,7 +198,7 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
                     {p.label}
                   </Text>
                   <Text style={[styles.serverSub, { color: palette.textSubtle }]} numberOfLines={1}>
-                    {p.mode === 'sandbox' ? 'Local Sandbox' : `${p.baseUrl} · ${p.apiVersion}`}
+                    {`${p.baseUrl} · ${p.apiVersion}`}
                   </Text>
                 </View>
               </Pressable>
@@ -223,51 +215,14 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
           {editingId === null ? 'New Server' : 'Edit Server'}
         </Text>
         <Text style={[styles.cardSub, { color: palette.textSubtle }]}>
-          Connect directly from your phone over LAN / Tailscale HTTP(S), or test in Sandbox mode.
+          Connect directly from your phone over LAN / Tailscale HTTP(S).
         </Text>
-
-        <View style={styles.segmentRow}>
-          <Pressable
-            onPress={() => {
-              setMode('sandbox');
-              setErrorMsg(null);
-            }}
-            style={[
-              styles.segmentBtn,
-              {
-                borderColor: mode === 'sandbox' ? palette.emeraldBorder : palette.border,
-                backgroundColor: mode === 'sandbox' ? palette.emeraldBg : palette.surfaceAlt,
-              },
-            ]}
-          >
-            <Text style={[styles.segmentText, { color: mode === 'sandbox' ? palette.emerald : palette.textMuted }]}>
-              Local Sandbox
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              setMode('remote');
-              setErrorMsg(null);
-            }}
-            style={[
-              styles.segmentBtn,
-              {
-                borderColor: mode === 'remote' ? palette.emeraldBorder : palette.border,
-                backgroundColor: mode === 'remote' ? palette.emeraldBg : palette.surfaceAlt,
-              },
-            ]}
-          >
-            <Text style={[styles.segmentText, { color: mode === 'remote' ? palette.emerald : palette.textMuted }]}>
-              Remote Pi-hole
-            </Text>
-          </Pressable>
-        </View>
 
         <Text style={[styles.label, { color: palette.textMuted }]}>Display Label</Text>
         <TextInput
           value={label}
           onChangeText={setLabel}
-          placeholder="Home Network Pi-hole"
+          placeholder="Home Pi-hole"
           placeholderTextColor={palette.textSubtle}
           style={[
             styles.input,
@@ -275,62 +230,58 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
           ]}
         />
 
-        {mode === 'remote' && (
-          <>
-            <Text style={[styles.label, { color: palette.textMuted }]}>Pi-hole API Version</Text>
-            <View style={styles.segmentRow}>
-              {(['v6', 'v5'] as PiHoleApiVersion[]).map((ver) => (
-                <Pressable
-                  key={ver}
-                  onPress={() => setApiVersion(ver)}
-                  style={[
-                    styles.segmentBtn,
-                    {
-                      borderColor: apiVersion === ver ? palette.text : palette.border,
-                      backgroundColor: apiVersion === ver ? palette.surface : palette.surfaceAlt,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.segmentText, { color: apiVersion === ver ? palette.text : palette.textMuted }]}>
-                    {ver === 'v6' ? 'Pi-hole v6 (/api)' : 'Pi-hole v5 (/admin/api.php)'}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-
-            <Text style={[styles.label, { color: palette.textMuted }]}>Server Base URL</Text>
-            <TextInput
-              value={baseUrl}
-              onChangeText={setBaseUrl}
-              placeholder="http://192.168.1.10 or http://pi.hole"
-              placeholderTextColor={palette.textSubtle}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
+        <Text style={[styles.label, { color: palette.textMuted }]}>Pi-hole API Version</Text>
+        <View style={styles.segmentRow}>
+          {(['v6', 'v5'] as PiHoleApiVersion[]).map((ver) => (
+            <Pressable
+              key={ver}
+              onPress={() => setApiVersion(ver)}
               style={[
-                styles.input,
-                { color: palette.text, backgroundColor: palette.surfaceAlt, borderColor: palette.border },
+                styles.segmentBtn,
+                {
+                  borderColor: apiVersion === ver ? palette.text : palette.border,
+                  backgroundColor: apiVersion === ver ? palette.surface : palette.surfaceAlt,
+                },
               ]}
-            />
+            >
+              <Text style={[styles.segmentText, { color: apiVersion === ver ? palette.text : palette.textMuted }]}>
+                {ver === 'v6' ? 'Pi-hole v6 (/api)' : 'Pi-hole v5 (/admin/api.php)'}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
 
-            <Text style={[styles.label, { color: palette.textMuted }]}>
-              {apiVersion === 'v6' ? 'App Password / Web Password' : 'API Token'}
-            </Text>
-            <TextInput
-              value={tokenOrPassword}
-              onChangeText={setTokenOrPassword}
-              placeholder={apiVersion === 'v6' ? 'Pi-hole v6 password' : 'Pi-hole v5 API token'}
-              placeholderTextColor={palette.textSubtle}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={[
-                styles.input,
-                { color: palette.text, backgroundColor: palette.surfaceAlt, borderColor: palette.border },
-              ]}
-            />
-          </>
-        )}
+        <Text style={[styles.label, { color: palette.textMuted }]}>Server Base URL</Text>
+        <TextInput
+          value={baseUrl}
+          onChangeText={setBaseUrl}
+          placeholder="http://192.168.1.10 or http://pi.hole"
+          placeholderTextColor={palette.textSubtle}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          style={[
+            styles.input,
+            { color: palette.text, backgroundColor: palette.surfaceAlt, borderColor: palette.border },
+          ]}
+        />
+
+        <Text style={[styles.label, { color: palette.textMuted }]}>
+          {apiVersion === 'v6' ? 'App Password / Web Password' : 'API Token'}
+        </Text>
+        <TextInput
+          value={tokenOrPassword}
+          onChangeText={setTokenOrPassword}
+          placeholder={apiVersion === 'v6' ? 'Pi-hole v6 password' : 'Pi-hole v5 API token'}
+          placeholderTextColor={palette.textSubtle}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={[
+            styles.input,
+            { color: palette.text, backgroundColor: palette.surfaceAlt, borderColor: palette.border },
+          ]}
+        />
 
         <Text style={[styles.label, { color: palette.textMuted }]}>Live Polling Interval</Text>
         <View style={styles.pollRow}>

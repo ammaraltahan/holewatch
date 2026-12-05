@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppDispatch, useAppSelector } from '../store';
-import { useAddRuleMutation, useDeleteRuleMutation, useToggleRuleMutation } from '../store/piholeApi';
+import { useAddRuleMutation, useDeleteRuleMutation } from '../store/piholeApi';
 import { setActionBanner } from '../store/piholeSlice';
 import type { AppPalette } from '../theme/colors';
 import type { DomainRule, RuleKind, RuleType } from '../types/pihole';
@@ -26,7 +26,6 @@ export function RulesScreen({ rules, palette }: RulesScreenProps) {
   const profile = useAppSelector((s) => s.piholeUi.profile);
 
   const [addRule, { isLoading: isAdding }] = useAddRuleMutation();
-  const [toggleRule] = useToggleRuleMutation();
   const [deleteRule] = useDeleteRuleMutation();
 
   const [type, setType] = useState<RuleType>('deny');
@@ -55,6 +54,7 @@ export function RulesScreen({ rules, palette }: RulesScreenProps) {
   }, [rules, filter]);
 
   const handleAddRule = async () => {
+    if (!profile) return;
     if (!validation.valid) {
       setFormError(validation.error ?? 'Check your domain or regex pattern.');
       return;
@@ -83,15 +83,8 @@ export function RulesScreen({ rules, palette }: RulesScreenProps) {
     }
   };
 
-  const handleToggle = async (rule: DomainRule, enabled: boolean) => {
-    try {
-      await toggleRule({ profile, id: rule.id, enabled }).unwrap();
-    } catch (err) {
-      dispatch(setActionBanner(typeof err === 'string' ? err : 'Could not toggle rule.'));
-    }
-  };
-
   const handleDelete = async (rule: DomainRule) => {
+    if (!profile) return;
     try {
       await deleteRule({ profile, rule }).unwrap();
       dispatch(setActionBanner(`Removed rule: ${rule.domain}`));
@@ -350,13 +343,6 @@ export function RulesScreen({ rules, palette }: RulesScreenProps) {
               </View>
 
               <View style={styles.ruleControls}>
-                {profile.mode === 'sandbox' && (
-                  <Switch
-                    value={rule.enabled}
-                    onValueChange={(val) => handleToggle(rule, val)}
-                    trackColor={{ false: palette.border, true: palette.emerald }}
-                  />
-                )}
                 <Pressable
                   onPress={() => handleDelete(rule)}
                   style={[styles.deleteBtn, { borderColor: palette.crimsonBorder, backgroundColor: palette.crimsonBg }]}

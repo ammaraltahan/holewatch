@@ -23,6 +23,7 @@ export function OverviewScreen({ snapshot, palette, refreshing, onRefresh }: Ove
   const { summary } = snapshot;
 
   const handleBlockingAction = async (enabled: boolean, timerSeconds: number | null = null) => {
+    if (!profile) return;
     try {
       await setBlocking({ profile, enabled, timerSeconds }).unwrap();
       if (enabled) {

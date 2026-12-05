@@ -12,6 +12,7 @@ import { QueryLogScreen } from './src/screens/QueryLogScreen';
 import { RulesScreen } from './src/screens/RulesScreen';
 import { deleteProfileSecret, getProfileSecret, setProfileSecret } from './src/services/secretStore';
 import { store, useAppDispatch, useAppSelector } from './src/store';
+import { skipToken } from '@reduxjs/toolkit/query/react';
 import { useGetSnapshotQuery, useSetBlockingMutation } from './src/store/piholeApi';
 import {
   hydrateState,
@@ -75,7 +76,7 @@ function HoleWatchShell() {
           const parsed = JSON.parse(rawProfiles) as PersistedProfiles;
           if (Array.isArray(parsed.profiles)) {
             saved = parsed.profiles;
-            activeId = parsed.activeProfileId;
+            activeId = parsed.activeProfileId ?? undefined;
           }
         } catch {
           saved = undefined;
@@ -170,9 +171,8 @@ function HoleWatchShell() {
     isLoading,
     isFetching,
     refetch,
-  } = useGetSnapshotQuery(profile, {
-    skip: !hydrated,
-    pollingInterval: isLivePolling ? profile.pollIntervalMs : 0,
+  } = useGetSnapshotQuery(hydrated && profile ? profile : skipToken, {
+    pollingInterval: isLivePolling && profile ? profile.pollIntervalMs : 0,
     refetchOnFocus: true,
     refetchOnReconnect: true,
   });
@@ -181,6 +181,7 @@ function HoleWatchShell() {
   const isBlockingEnabled = snapshot?.summary.blocking.enabled ?? true;
 
   const handleQuickToggleBlocking = async () => {
+    if (!profile) return;
     try {
       await setBlocking({
         profile,
@@ -206,7 +207,7 @@ function HoleWatchShell() {
           <View>
             <Text style={[styles.brandTitle, { color: palette.text }]}>HoleWatch</Text>
             <Text style={[styles.brandSub, { color: palette.textSubtle }]} numberOfLines={1}>
-              {profile.mode === 'sandbox' ? 'Local Sandbox' : profile.label}
+              {profile ? profile.label : 'No server configured'}
             </Text>
           </View>
         </View>
@@ -243,6 +244,22 @@ function HoleWatchShell() {
       <View style={styles.content}>
         {activeTab === 'connection' ? (
           <ConnectionScreen palette={palette} />
+        ) : !profile ? (
+          <View style={styles.centerBox}>
+            <Ionicons name="server-outline" size={34} color={palette.textSubtle} />
+            <Text style={[styles.errorTitle, { color: palette.text }]}>No Pi-hole server yet</Text>
+            <Text style={[styles.errorSub, { color: palette.textSubtle }]}>
+              Add your Pi-hole's address and password on the Connect tab to start monitoring.
+            </Text>
+            <View style={styles.errorActions}>
+              <Pressable
+                onPress={() => dispatch(setActiveTab('connection'))}
+                style={[styles.retryBtn, { backgroundColor: palette.emerald }]}
+              >
+                <Text style={styles.retryText}>Add server</Text>
+              </Pressable>
+            </View>
+          </View>
         ) : !snapshot && isLoading ? (
           <View style={styles.centerBox}>
             <ActivityIndicator size="large" color={palette.emerald} />

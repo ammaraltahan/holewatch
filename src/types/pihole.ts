@@ -1,8 +1,6 @@
 export type PiHoleApiVersion = 'v6' | 'v5';
-export type ConnectionMode = 'sandbox' | 'remote';
 
 export interface ConnectionProfile {
-  mode: ConnectionMode;
   label: string;
   baseUrl: string;
   apiVersion: PiHoleApiVersion;
