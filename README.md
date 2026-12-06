@@ -1,122 +1,109 @@
+<div align="center">
+
 # HoleWatch
 
-A mobile app for monitoring and managing self-hosted DNS filtering servers, [Pi-hole](https://pi-hole.net/) v6 and [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome), built with React Native, Expo and Redux Toolkit (RTK Query). The app talks directly to your server; no extra backend is needed.
+**A free, open-source mobile app for Pi-hole and AdGuard Home.**
+Monitor your DNS ad blocker, pause blocking, browse the query log and manage allow and block rules, from your phone.
+
+[![CI](https://github.com/ammaraltahan/holewatch/actions/workflows/ci.yml/badge.svg)](https://github.com/ammaraltahan/holewatch/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+![Platforms: Android and iOS](https://img.shields.io/badge/platforms-Android%20%7C%20iOS-blue)
+![Works with Pi-hole v6 and AdGuard Home](https://img.shields.io/badge/works%20with-Pi--hole%20v6%20%7C%20AdGuard%20Home-orange)
+
+</div>
+
+HoleWatch is a **Pi-hole app and AdGuard Home app for Android and iOS**. It connects straight from your phone to your own server over your home network or Tailscale. There is no account, no cloud service and no extra server to run.
 
 ## Features
 
-- **Dashboard:** total and blocked queries, percent blocked, active clients (Pi-hole), a 24-bucket traffic chart, and top blocked domains, permitted domains and clients. It polls automatically at an interval you choose.
-- **Blocking control:** pause DNS blocking (AdGuard Home: protection) for 5 or 15 minutes, disable it, or resume it from the dashboard or the header.
-- **Query log:** recent DNS queries with search and status filters (blocked, allowed, cached). Tap any domain to add a rule for it.
-- **Domain rules:** add or remove allow and deny rules, as exact domains or regular expressions, with input validation, regex presets and a rule match tester. On AdGuard Home you can also add rules for a domain and all its subdomains (`||example.com^`). Rules are AdGuard Home's custom filtering rules; lines the app can't show (such as rules with `$` modifiers) are left untouched.
-- **Multiple servers:** save several Pi-hole and AdGuard Home servers and switch between them on the Connect tab.
-- **Secure credentials:** passwords are kept in the iOS Keychain or Android Keystore through `expo-secure-store`, never in plain storage.
+- **Dashboard:** total and blocked queries, percent blocked, a 24-bucket traffic chart, and top blocked domains, permitted domains and clients. It refreshes automatically at an interval you choose.
+- **Pause and resume blocking:** pause DNS blocking for 5 or 15 minutes, disable it, or resume it, from the dashboard or the header.
+- **Query log:** recent DNS queries with search and filters for blocked, allowed and cached. Tap any domain to block or allow it.
+- **Allow and block rules:** add or remove rules as exact domains, domains with all their subdomains (AdGuard Home), or regular expressions. Includes input validation, regex presets and a rule tester that shows what a domain would match.
+- **Several servers:** save as many Pi-hole and AdGuard Home servers as you like and switch between them.
+- **Private by design:** passwords are kept in the iOS Keychain or Android Keystore, and the app only talks to the servers you add. See [Privacy and security](#privacy-and-security).
 
-## Requirements
+## Supported servers
 
-- One of:
-  - Pi-hole **v6 or later**. The legacy v5 API (`/admin/api.php`) isn't supported. Sign in with the web password or an app password.
-  - **AdGuard Home**. Use the address of its web interface, including the port (for example `http://192.168.1.10:3000`), and its username and password.
-- Your phone must be able to reach the server, for example on the same LAN or over Tailscale. Plain `http://` addresses work; local networking is enabled in `app.json`.
-- Node.js and npm.
-- To build the app: an [Expo](https://expo.dev/) account for cloud builds with EAS, or Android Studio with the Android SDK for local builds.
+| | Pi-hole | AdGuard Home |
+|---|---|---|
+| Version | v6 or later (v5 isn't supported) | Current releases |
+| Sign in with | Web password or app password | Username and password |
+| Address to use | `http://192.168.1.10` | `http://192.168.1.10:3000` (the web interface, with its port) |
+| Pause blocking | Yes | Yes (called "protection") |
+| Rule types | Exact domain, regex | Exact domain, domain and subdomains, regex |
+| Dashboard extras | Active clients, cached and forwarded counts | Not reported by AdGuard Home, so they show as "—" |
 
-## Getting started
+Support for more DNS services is possible; see [Architecture](docs/ARCHITECTURE.md#adding-a-new-server-type).
 
-HoleWatch uses native modules (such as `expo-secure-store`), so it runs in a **development build**, not Expo Go.
+## How it compares
 
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
+Other free and open-source apps already do a great job for one service each:
 
-2. Build and install the dev client. You only need to do this again after adding or upgrading a native package.
+| App | For | License | Notes |
+|---|---|---|---|
+| [Pi-hole Client](https://github.com/tsutsu3/pi-hole-client) | Pi-hole (v6, v5 as legacy) | Apache-2.0 | On Google Play; Material You theming |
+| [AdGuard Home Manager](https://github.com/JGeek00/adguard-home-manager) | AdGuard Home | Apache-2.0 | Android and desktop; also manages filter lists, per-client settings, DHCP, DNS and rewrites |
 
-   - **Cloud build (EAS):**
-     ```bash
-     npm run build:dev:android
-     ```
-     Install the APK from the link EAS gives you. For iOS, use `npm run build:dev:ios`.
+On iOS, closed-source apps such as Pi-hole Remote and AdGuard Home Remote cover each service, some with paid upgrades.
 
-   - **Local Android APK:**
-     ```bash
-     npx expo prebuild --platform android
-     cd android
-     ./gradlew assembleDebug
-     ```
-     The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`; copy it to your phone and install it. In PowerShell, run `.\gradlew.bat assembleDebug` instead.
+HoleWatch's difference is that **one app covers both Pi-hole and AdGuard Home**, which helps if you run both or want to switch without changing apps. It is MIT-licensed and written in TypeScript with React Native. It does fewer things than those dedicated apps today (see [Features](#features)), so if you only run one service and need its full settings, one of them may suit you better.
 
-   - **Straight to an emulator or USB device:**
-     ```bash
-     npm run android
-     ```
+This comparison is based on the projects' public pages when this was written and may be out of date. Corrections are welcome.
 
-3. Start the dev server and open the app on your phone:
-   ```bash
-   npm start
-   ```
+## Install
 
-4. In the app, open the **Connect** tab (it opens there on first launch). Choose **Pi-hole** or **AdGuard Home**, then add your server's address, such as `http://192.168.1.10` (for AdGuard Home, include the web interface port, such as `:3000`), and its password. AdGuard Home also needs the username. Use **Test Connection** to check it before saving.
+HoleWatch isn't on an app store yet.
 
-> **Windows builds:** the `plugins/withLatestCmake.js` config plugin points Gradle at the newest CMake in your Android SDK, because the default CMake can't handle the long build paths React Native creates on Windows. Install a recent CMake through the Android SDK Manager and enable Windows long paths (`LongPathsEnabled = 1`).
+- **Android:** download the APK from the [Releases page](https://github.com/ammaraltahan/holewatch/releases) if one is available, or [build it yourself](docs/DEVELOPMENT.md#build-an-installable-apk) with `npm run build:apk`.
+- **iOS:** the code is cross-platform, but iOS builds need an Apple developer account and are not regularly tested. See [Development](docs/DEVELOPMENT.md).
 
-## Installing a standalone build
+## Connect to your server
 
-To run HoleWatch on your phone without the dev server, build a release APK:
+1. Open the **Connect** tab, which is where the app starts the first time.
+2. Choose **Pi-hole** or **AdGuard Home**.
+3. Enter the server's address and password (AdGuard Home also needs a username).
+4. Tap **Test Connection**, then **Add & Connect**.
 
-```bash
-npm run build:apk
-```
+Your phone needs to reach the server, for example on the same Wi-Fi or through [Tailscale](https://tailscale.com/) when you're away from home. Plain `http://` addresses work on a local network. If your server is reachable over `https://`, prefer that.
 
-This regenerates the native Android project (so `app.json` and icon changes are always applied), runs Gradle, and copies the result to `builds/holewatch-<version>-<commit>-release.apk`. Copy that file to your phone and install it.
+## Privacy and security
 
-Local release builds are signed with Expo's debug key: fine for your own devices, not for the Play Store. For store builds, use EAS (`eas build --profile production --platform android`), which creates and keeps a proper signing key.
+- **No tracking.** HoleWatch has no analytics, no crash reporting and no accounts. It makes network requests only to the servers you add.
+- **Passwords stay on your device**, in the iOS Keychain or Android Keystore (through `expo-secure-store`), not in plain storage.
+- **Pi-hole sessions** are kept in memory only, and **AdGuard Home** sign-in uses HTTP Basic authentication on each request.
+- **Plain HTTP is allowed** so the app can reach servers on your local network. Anyone on that network could read the traffic between your phone and the server, so use HTTPS or a VPN such as Tailscale if you don't fully trust the network.
 
-## Development
+To report a security problem, read [SECURITY.md](SECURITY.md).
 
-| Command | What it does |
-|---|---|
-| `npm start` | Start the Metro dev server for the dev client |
-| `npm run android` / `npm run ios` | Build and run on an emulator or connected device |
-| `npm run typecheck` | Type-check the project with `tsc` |
-| `npm run build:apk` | Build a standalone release APK locally and copy it to `builds/` (add `-- --debug` for a dev-client APK) |
-| `npm run icons` | Regenerate the app icons in `assets/` from `scripts/generate-icons.mjs` |
-| `npm run build:dev:android` / `npm run build:dev:ios` | Build a dev client with EAS |
+## FAQ
 
-## Project structure
+**Does HoleWatch work with Pi-hole v5?** No. It uses the Pi-hole v6 REST API.
 
-```
-App.tsx                  App shell: header, tabs, storage hydration
-src/
-  api/errors.ts          Turns API errors into readable messages
-  servers/               One RTK Query slice per DNS service
-    index.ts             The two lookup tables (endpoints, hooks) and useServerHooks
-    types.ts             The hooks every server must provide
-    info.ts              Per-service facts for the UI (name, login fields, rule kinds)
-    baseQuery.ts         Request helpers shared by the servers' base queries
-    pihole/              Pi-hole v6: slice, base query with session login, mappers
-    adguard/             AdGuard Home: slice, Basic-auth base query, mappers, custom-rule syntax
-  store/
-    index.ts             Store setup, refetch on app focus
-    piholeSlice.ts       UI state and saved server profiles
-    sessionSlice.ts      Login sessions, e.g. Pi-hole's (in memory)
-    listeners.ts         Clears the API cache when the active server changes
-  screens/               Overview, Queries, Rules and Connect tabs
-  components/            Shared UI (traffic chart, rule sheet, loading and error state)
-  hooks/                 Shared query options and pull-to-refresh
-  services/secretStore.ts  Password storage (Keychain / Keystore)
-  utils/piholeRules.ts   Domain and regex validation, rule matching, formatting
-plugins/                 Expo config plugins
-```
+**Can I use it away from home?** Yes, if your phone can reach the server. A VPN such as Tailscale or WireGuard is the safest way. Don't expose your Pi-hole or AdGuard Home to the internet.
 
-Each server has its own RTK Query slice (`piholeApi`, `adguardApi`) with its own base query and authentication. Endpoints are plain RTK Query: a `query` plus a `transformResponse` that maps the response to the app's models, and cache tags so rule changes refresh the list automatically. An endpoint that needs several requests (such as AdGuard Home's summary) uses `queryFn` with `fetchWithBQ`.
+**Does it replace the Pi-hole or AdGuard Home web interface?** No. It covers the everyday tasks (check the numbers, pause blocking, fix a blocked site). Settings such as blocklists, DHCP and upstream DNS stay in the web interface.
 
-`src/servers/index.ts` holds two lookup tables keyed by server type, built from the same slices:
+**Is there a mobile app for AdGuard Home?** AdGuard Home is managed through its web interface. HoleWatch adds a native mobile app for the everyday tasks, next to Pi-hole.
 
-- `serverHooks` is for screens. `useServerHooks()` returns the active server's hooks, so a screen writes `const { useGetSummaryQuery } = useServerHooks()` and never checks the server type.
-- `serverEndpoints` is for code outside React components, such as `store.dispatch(serverEndpoints[type].getSummary.initiate())`.
+## Contributing
 
-TypeScript checks that every server provides every shared endpoint and hook. Features only one service has (AdGuard Home's parental control, say) go in that service's own slice and are used directly by their own screens, so they only appear for that service. To support another service, add a slice and an entry in each table.
+Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). To work on the code, see [Development](docs/DEVELOPMENT.md) and [Architecture](docs/ARCHITECTURE.md).
+
+## Roadmap
+
+Ideas, not promises:
+
+- AdGuard Home features that Pi-hole doesn't have, such as parental control and Safe Search.
+- Alerts and background checks.
+- More DNS services.
+
+Have a request? [Open an issue](https://github.com/ammaraltahan/holewatch/issues/new/choose).
 
 ## License
 
 [MIT](LICENSE)
+
+## Disclaimer
+
+HoleWatch is an independent project. It isn't affiliated with, endorsed by or sponsored by Pi-hole or AdGuard. Pi-hole, AdGuard and AdGuard Home are trademarks of their respective owners.

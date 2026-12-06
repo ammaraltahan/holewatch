@@ -1,0 +1,88 @@
+# Development
+
+How to run, test and build HoleWatch. For how the code is organized, see [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Requirements
+
+- Node.js 22 or later and npm.
+- A Pi-hole v6 or AdGuard Home server your phone or emulator can reach, to try the app against.
+- To build the app: an [Expo](https://expo.dev/) account for cloud builds with EAS, or Android Studio with the Android SDK for local builds.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm install` | Install dependencies |
+| `npm start` | Start the Metro dev server for the dev client |
+| `npm run android` / `npm run ios` | Build and run on an emulator or connected device |
+| `npm run typecheck` | Type-check the project with `tsc` |
+| `npm test` | Run the unit tests (Node's test runner, through `tsx`) |
+| `npm run build:apk` | Build a standalone release APK locally and copy it to `builds/` (add `-- --debug` for a dev-client APK) |
+| `npm run icons` | Regenerate the app icons in `assets/` from `scripts/generate-icons.mjs` |
+| `npm run build:dev:android` / `npm run build:dev:ios` | Build a dev client with EAS |
+
+## Run the app
+
+HoleWatch uses native modules (such as `expo-secure-store`), so it runs in a **development build**, not Expo Go.
+
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+
+2. Build and install the dev client. You only need to do this again after adding or upgrading a native package.
+
+   - **Cloud build (EAS):**
+     ```bash
+     npm run build:dev:android
+     ```
+     Install the APK from the link EAS gives you. For iOS, use `npm run build:dev:ios`.
+
+   - **Local Android APK:**
+     ```bash
+     npx expo prebuild --platform android
+     cd android
+     ./gradlew assembleDebug
+     ```
+     The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`; copy it to your phone and install it. In PowerShell, run `.\gradlew.bat assembleDebug` instead.
+
+   - **Straight to an emulator or USB device:**
+     ```bash
+     npm run android
+     ```
+
+3. Start the dev server and open the app on your phone:
+   ```bash
+   npm start
+   ```
+
+4. In the app, open the **Connect** tab and add your server. Use **Test Connection** to check it before saving.
+
+> **Windows builds:** the `plugins/withLatestCmake.js` config plugin points Gradle at the newest CMake in your Android SDK, because the default CMake can't handle the long build paths React Native creates on Windows. Install a recent CMake through the Android SDK Manager and enable Windows long paths (`LongPathsEnabled = 1`).
+
+## Build an installable APK
+
+To run HoleWatch on your phone without the dev server, build a release APK:
+
+```bash
+npm run build:apk
+```
+
+This regenerates the native Android project (so `app.json` and icon changes are always applied), runs Gradle, and copies the result to `builds/holewatch-<version>-<commit>-release.apk`. Copy that file to your phone and install it.
+
+Local release builds are signed with Expo's debug key: fine for your own devices, not for the Play Store. For store builds, use EAS (`eas build --profile production --platform android`), which creates and keeps a proper signing key.
+
+## Tests and checks
+
+```bash
+npm run typecheck
+npm test
+```
+
+Pull requests are also checked by GitHub Actions (`.github/workflows/ci.yml`), which runs the type-check, the tests and an Android bundle build.
+
+The tests cover the pure logic: rule validation and matching, and AdGuard Home's rule-line parsing. To test against a real server, run the app and use the Connect tab.
+
+## Using your own Expo project
+
+`app.json` contains this project's EAS project id, which identifies the build project on expo.dev and isn't a secret. If you fork the repository and want cloud builds under your own account, run `eas init` to link your own project, and change the `slug` and the `com.holewatch.app` package identifiers if you plan to publish your own build.

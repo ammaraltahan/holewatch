@@ -1,0 +1,60 @@
+name: Bug report
+description: Something in HoleWatch doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please remove server addresses and passwords from anything you paste.
+  - type: dropdown
+    id: server
+    attributes:
+      label: Server type
+      options:
+        - Pi-hole
+        - AdGuard Home
+        - Both / not sure
+    validations:
+      required: true
+  - type: input
+    id: server-version
+    attributes:
+      label: Server version
+      description: For example Pi-hole v6.1 or AdGuard Home v0.107.55
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: HoleWatch version
+      description: Shown in the release name or the APK file name
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone and OS version
+      description: For example Pixel 8, Android 15
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How does your phone reach the server?
+      options:
+        - Same local network (http)
+        - Tailscale or another VPN
+        - HTTPS address
+        - Other
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots or error messages help.
