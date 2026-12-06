@@ -1,5 +1,6 @@
 import { createListenerMiddleware } from '@reduxjs/toolkit';
-import { serverApi } from '../api/serverApi';
+import { adguardApi } from '../servers/adguard/api';
+import { piholeApi } from '../servers/pihole/api';
 import { selectActiveProfile } from './piholeSlice';
 import type { SavedProfile } from '../types/models';
 import type { RootState } from './index';
@@ -22,6 +23,7 @@ listenerMiddleware.startListening({
   predicate: (_action, currentState, previousState) =>
     !sameServer(selectActiveProfile(currentState as RootState), selectActiveProfile(previousState as RootState)),
   effect: (_action, listenerApi) => {
-    listenerApi.dispatch(serverApi.util.resetApiState());
+    listenerApi.dispatch(piholeApi.util.resetApiState());
+    listenerApi.dispatch(adguardApi.util.resetApiState());
   },
 });

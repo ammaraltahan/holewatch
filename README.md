@@ -87,16 +87,14 @@ Local release builds are signed with Expo's debug key: fine for your own devices
 ```
 App.tsx                  App shell: header, tabs, storage hydration
 src/
-  api/
-    serverApi.ts         RTK Query API slice (createApi)
-    baseQuery.ts         Base query: runs an operation through the active server's adapter
-    errors.ts            Turns API errors into readable messages
-    endpoints/           Endpoints per resource: stats, queries, blocking, domains, connection
-  servers/               One adapter per DNS service, all running in the app
-    types.ts             The operations, auth and features an adapter provides
-    registry.ts          Server type -> adapter
-    pihole/              Pi-hole v6: REST API, session login, response types
-    adguard/             AdGuard Home: /control API, Basic auth, custom-rule syntax
+  api/errors.ts          Turns API errors into readable messages
+  servers/               One RTK Query slice per DNS service
+    index.ts             The two lookup tables (endpoints, hooks) and useServerHooks
+    types.ts             The hooks every server must provide
+    info.ts              Per-service facts for the UI (name, login fields, rule kinds)
+    baseQuery.ts         Request helpers shared by the servers' base queries
+    pihole/              Pi-hole v6: slice, base query with session login, mappers
+    adguard/             AdGuard Home: slice, Basic-auth base query, mappers, custom-rule syntax
   store/
     index.ts             Store setup, refetch on app focus
     piholeSlice.ts       UI state and saved server profiles
@@ -110,9 +108,14 @@ src/
 plugins/                 Expo config plugins
 ```
 
-Endpoints follow RTK Query conventions: each one declares its request with `query` and uses cache tags so rule changes refresh the list automatically. Screens subscribe only to the data they show, and the cache shares results between screens.
+Each server has its own RTK Query slice (`piholeApi`, `adguardApi`) with its own base query and authentication. Endpoints are plain RTK Query: a `query` plus a `transformResponse` that maps the response to the app's models, and cache tags so rule changes refresh the list automatically. An endpoint that needs several requests (such as AdGuard Home's summary) uses `queryFn` with `fetchWithBQ`.
 
-Each endpoint names an *operation*, such as `getSummary` or `addDomainRule`. The base query looks up the active server's adapter in `src/servers/` and runs that adapter's handler, which calls the service's own API and maps the response to the app's models. Each adapter also handles its service's authentication and declares its features (for example which rule kinds it supports), and the screens only offer what the active server supports. To support another service, add an adapter; an operation it leaves out shows as not supported.
+`src/servers/index.ts` holds two lookup tables keyed by server type, built from the same slices:
+
+- `serverHooks` is for screens. `useServerHooks()` returns the active server's hooks, so a screen writes `const { useGetSummaryQuery } = useServerHooks()` and never checks the server type.
+- `serverEndpoints` is for code outside React components, such as `store.dispatch(serverEndpoints[type].getSummary.initiate())`.
+
+TypeScript checks that every server provides every shared endpoint and hook. Features only one service has (AdGuard Home's parental control, say) go in that service's own slice and are used directly by their own screens, so they only appear for that service. To support another service, add a slice and an entry in each table.
 
 ## License
 

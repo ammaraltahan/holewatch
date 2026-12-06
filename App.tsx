@@ -12,9 +12,9 @@ import { QueryLogScreen } from './src/screens/QueryLogScreen';
 import { RulesScreen } from './src/screens/RulesScreen';
 import { deleteProfileSecret, getProfileSecret, setProfileSecret } from './src/services/secretStore';
 import { store, useAppDispatch, useAppSelector } from './src/store';
-import { useGetBlockingQuery, useSetBlockingMutation } from './src/api/endpoints/blockingApi';
 import { getErrorMessage } from './src/api/errors';
 import { useServerQueryOptions } from './src/hooks/useServerQueryOptions';
+import { useServerHooks } from './src/servers';
 import {
   hydrateState,
   LEGACY_PROFILE_STORAGE_KEY,
@@ -165,6 +165,7 @@ function HoleWatchShell() {
     return () => clearTimeout(timer);
   }, [actionBanner, dispatch]);
 
+  const { useGetBlockingQuery, useSetBlockingMutation } = useServerHooks();
   const { data: blocking } = useGetBlockingQuery(undefined, useServerQueryOptions());
 
   const [setBlocking, { isLoading: isTogglingBlocking }] = useSetBlockingMutation();

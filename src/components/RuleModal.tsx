@@ -10,9 +10,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useAddDomainMutation } from '../api/endpoints/domainsApi';
 import { getErrorMessage } from '../api/errors';
-import { useServerAdapter } from '../hooks/useServerAdapter';
+import { useServerHooks, useServerInfo } from '../servers';
 import { useAppDispatch, useAppSelector } from '../store';
 import { setActionBanner, setSheetDomain } from '../store/piholeSlice';
 import type { AppPalette } from '../theme/colors';
@@ -27,8 +26,9 @@ interface RuleModalProps {
 export function RuleModal({ palette }: RuleModalProps) {
   const dispatch = useAppDispatch();
   const sheetDomain = useAppSelector((s) => s.piholeUi.sheetDomain);
+  const { useAddDomainMutation } = useServerHooks();
   const [addRule, { isLoading }] = useAddDomainMutation();
-  const ruleKinds = useServerAdapter()?.features.ruleKinds ?? ['exact', 'regex'];
+  const { ruleKinds } = useServerInfo();
 
   const [type, setType] = useState<RuleType>('deny');
   const [kind, setKind] = useState<RuleKind>('exact');

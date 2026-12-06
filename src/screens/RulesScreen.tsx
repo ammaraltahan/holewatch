@@ -1,15 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  useAddDomainMutation,
-  useDeleteDomainMutation,
-  useGetDomainsQuery,
-} from '../api/endpoints/domainsApi';
 import { getErrorMessage } from '../api/errors';
 import { QueryStatus } from '../components/QueryStatus';
 import { RuleKindSelector } from '../components/RuleKindSelector';
-import { useServerAdapter } from '../hooks/useServerAdapter';
+import { useServerHooks, useServerInfo } from '../servers';
 import { useServerQueryOptions } from '../hooks/useServerQueryOptions';
 import { useAppDispatch } from '../store';
 import { setActionBanner } from '../store/piholeSlice';
@@ -34,12 +29,13 @@ export function RulesScreen({ palette }: RulesScreenProps) {
   const dispatch = useAppDispatch();
   // Rules change rarely and are refetched after every add/delete, so no polling.
   const { skip } = useServerQueryOptions();
+  const { useAddDomainMutation, useDeleteDomainMutation, useGetDomainsQuery } = useServerHooks();
   const domainsQuery = useGetDomainsQuery(undefined, { skip });
   const rules = useMemo(() => domainsQuery.data ?? [], [domainsQuery.data]);
 
   const [addRule, { isLoading: isAdding }] = useAddDomainMutation();
   const [deleteRule] = useDeleteDomainMutation();
-  const ruleKinds = useServerAdapter()?.features.ruleKinds ?? ['exact', 'regex'];
+  const { ruleKinds } = useServerInfo();
 
   const [type, setType] = useState<RuleType>('deny');
   const [kind, setKind] = useState<RuleKind>('exact');

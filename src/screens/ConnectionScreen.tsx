@@ -3,7 +3,6 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppDispatch, useAppSelector } from '../store';
-import { useTestConnectionMutation } from '../api/endpoints/connectionApi';
 import { getErrorMessage } from '../api/errors';
 import {
   DEFAULT_POLL_INTERVAL_MS,
@@ -15,7 +14,7 @@ import {
   THEME_STORAGE_KEY,
   toggleTheme,
 } from '../store/piholeSlice';
-import { getServerAdapter, SERVER_ADAPTERS } from '../servers/registry';
+import { getServerInfo, SERVER_INFO, SERVER_TYPES, useServerHooks } from '../servers';
 import type { AppPalette } from '../theme/colors';
 import type { SavedProfile, ServerType } from '../types/models';
 import { validateConnectionUrl } from '../utils/piholeRules';
@@ -49,6 +48,7 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
   const profiles = useAppSelector((s) => s.piholeUi.profiles);
   const activeProfileId = useAppSelector((s) => s.piholeUi.activeProfileId);
   const theme = useAppSelector((s) => s.piholeUi.theme);
+  const { useTestConnectionMutation } = useServerHooks();
   const [testConnection, { isLoading: isTesting }] = useTestConnectionMutation();
 
   const [serverType, setServerType] = useState<ServerType>(profile?.serverType ?? 'pihole');
@@ -61,7 +61,7 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
   const [editingId, setEditingId] = useState<string | null>(profile?.id ?? null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const adapter = getServerAdapter(serverType);
+  const adapter = getServerInfo(serverType);
   const hints = FORM_HINTS[serverType];
 
   const loadIntoForm = (p: SavedProfile) => {
@@ -220,7 +220,7 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
                     {p.label}
                   </Text>
                   <Text style={[styles.serverSub, { color: palette.textSubtle }]} numberOfLines={1}>
-                    {getServerAdapter(p.serverType).displayName} · {p.baseUrl}
+                    {getServerInfo(p.serverType).displayName} · {p.baseUrl}
                   </Text>
                 </View>
               </Pressable>
@@ -242,7 +242,7 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
 
         <Text style={[styles.label, { color: palette.textMuted }]}>Server Type</Text>
         <View style={styles.pollRow}>
-          {SERVER_ADAPTERS.map((option) => {
+          {SERVER_TYPES.map((type) => SERVER_INFO[type]).map((option) => {
             const active = serverType === option.type;
             return (
               <Pressable

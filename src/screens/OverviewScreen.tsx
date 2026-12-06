@@ -1,19 +1,11 @@
 import React from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useGetBlockingQuery, useSetBlockingMutation } from '../api/endpoints/blockingApi';
-import { useGetDomainsQuery } from '../api/endpoints/domainsApi';
-import { RECENT_QUERIES_LENGTH, useGetQueriesQuery } from '../api/endpoints/queriesApi';
-import {
-  useGetHistoryQuery,
-  useGetSummaryQuery,
-  useGetTopClientsQuery,
-  useGetTopDomainsQuery,
-} from '../api/endpoints/statsApi';
 import { getErrorMessage } from '../api/errors';
 import { QueryStatus } from '../components/QueryStatus';
 import { TrafficChart } from '../components/TrafficChart';
 import { useServerQueryOptions } from '../hooks/useServerQueryOptions';
+import { RECENT_QUERIES_LENGTH, useServerHooks } from '../servers';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { useAppDispatch } from '../store';
 import { setActionBanner, setSheetDomain } from '../store/piholeSlice';
@@ -29,6 +21,16 @@ interface OverviewScreenProps {
 export function OverviewScreen({ palette }: OverviewScreenProps) {
   const dispatch = useAppDispatch();
   const options = useServerQueryOptions();
+  const {
+    useGetBlockingQuery,
+    useGetDomainsQuery,
+    useGetHistoryQuery,
+    useGetQueriesQuery,
+    useGetSummaryQuery,
+    useGetTopClientsQuery,
+    useGetTopDomainsQuery,
+    useSetBlockingMutation,
+  } = useServerHooks();
 
   const summaryQuery = useGetSummaryQuery(undefined, options);
   const blockingQuery = useGetBlockingQuery(undefined, options);
@@ -37,18 +39,13 @@ export function OverviewScreen({ palette }: OverviewScreenProps) {
   const topPermittedQuery = useGetTopDomainsQuery({ blocked: false, count: TOP_LIST_COUNT }, options);
   const topClientsQuery = useGetTopClientsQuery({ count: TOP_LIST_COUNT }, options);
   // Derived values only: shares the cache with the Rules and Queries tabs.
-  const { enabledRuleCount } = useGetDomainsQuery(undefined, {
-    ...options,
-    selectFromResult: ({ data }) => ({ enabledRuleCount: data?.filter((r) => r.enabled).length ?? 0 }),
-  });
-  const { avgReplyMs } = useGetQueriesQuery({ length: RECENT_QUERIES_LENGTH }, {
-    ...options,
-    selectFromResult: ({ data }) => ({
-      avgReplyMs: data?.length
-        ? Number((data.reduce((sum, q) => sum + q.replyTimeMs, 0) / data.length).toFixed(1))
-        : null,
-    }),
-  });
+  const domainsQuery = useGetDomainsQuery(undefined, options);
+  const recentQueriesQuery = useGetQueriesQuery({ length: RECENT_QUERIES_LENGTH }, options);
+  const enabledRuleCount = domainsQuery.data?.filter((r) => r.enabled).length ?? 0;
+  const recent = recentQueriesQuery.data;
+  const avgReplyMs = recent?.length
+    ? Number((recent.reduce((sum, q) => sum + q.replyTimeMs, 0) / recent.length).toFixed(1))
+    : null;
 
   const [setBlocking, { isLoading: isTogglingBlocking }] = useSetBlockingMutation();
   const { refreshing, onRefresh } = usePullToRefresh([
