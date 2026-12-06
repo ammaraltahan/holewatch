@@ -1,6 +1,28 @@
 {
   "name": "holewatch-mobile",
   "version": "1.0.0",
+  "description": "Mobile app for monitoring and managing self-hosted Pi-hole and AdGuard Home DNS servers.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ammaraltahan/holewatch.git"
+  },
+  "homepage": "https://github.com/ammaraltahan/holewatch#readme",
+  "bugs": {
+    "url": "https://github.com/ammaraltahan/holewatch/issues"
+  },
+  "keywords": [
+    "pihole",
+    "pi-hole",
+    "adguard-home",
+    "dns",
+    "ad-blocker",
+    "react-native",
+    "expo",
+    "android",
+    "ios",
+    "self-hosted"
+  ],
   "private": true,
   "main": "index.ts",
   "scripts": {
@@ -13,7 +35,9 @@
     "build:dev:android": "eas build --profile development --platform android",
     "build:dev:ios": "eas build --profile development --platform ios",
     "icons": "node scripts/generate-icons.mjs",
-    "build:apk": "node scripts/build-apk.mjs"
+    "build:apk": "node scripts/build-apk.mjs",
+    "test": "node --import tsx --test \"src/**/*.test.ts\"",
+    "demo": "node scripts/demo-server.mjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
@@ -36,6 +60,10 @@
     "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^24.19.4",
     "@types/react": "~19.3.0",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.3"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

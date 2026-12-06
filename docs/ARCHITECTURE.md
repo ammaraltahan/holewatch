@@ -1,0 +1,58 @@
+# Architecture
+
+HoleWatch is an Expo (React Native) app written in TypeScript. State and server requests use Redux Toolkit and RTK Query.
+
+## Layout
+
+```
+App.tsx                  App shell: header, tabs, storage hydration
+src/
+  api/errors.ts          Turns API errors into readable messages
+  servers/               One RTK Query slice per DNS service
+    index.ts             The two lookup tables (endpoints, hooks) and useServerHooks
+    types.ts             The hooks every server must provide
+    info.ts              Per-service facts for the UI (name, login fields, rule kinds)
+    baseQuery.ts         Request helpers shared by the servers' base queries
+    pihole/              Pi-hole v6: slice, base query with session login, mappers
+    adguard/             AdGuard Home: slice, Basic-auth base query, mappers, custom-rule syntax
+  store/
+    index.ts             Store setup, refetch on app focus
+    piholeSlice.ts       UI state and saved server profiles
+    sessionSlice.ts      Login sessions, e.g. Pi-hole's (in memory)
+    listeners.ts         Clears the API caches when the active server changes
+  screens/               Overview, Queries, Rules and Connect tabs
+  components/            Shared UI (traffic chart, rule sheet, loading and error state)
+  hooks/                 Shared query options and pull-to-refresh
+  services/secretStore.ts  Password storage (Keychain / Keystore)
+  utils/piholeRules.ts   Domain and regex validation, rule matching, formatting
+plugins/                 Expo config plugins
+scripts/                 Build and icon scripts
+```
+
+## How requests work
+
+Each server has its own RTK Query slice (`piholeApi`, `adguardApi`) with its own base query and authentication. Endpoints are plain RTK Query: a `query` plus a `transformResponse` that maps the response to the app's models in `src/types/models.ts`, and cache tags so rule changes refresh the list automatically. An endpoint that needs several requests (such as AdGuard Home's summary) uses `queryFn` with `fetchWithBQ`.
+
+`src/servers/index.ts` holds two lookup tables keyed by server type, built from the same slices:
+
+- `serverHooks` is for screens. `useServerHooks()` returns the active server's hooks, so a screen writes `const { useGetSummaryQuery } = useServerHooks()` and never checks the server type.
+- `serverEndpoints` is for code outside React components, such as `store.dispatch(serverEndpoints[type].getSummary.initiate())`.
+
+TypeScript checks that every server provides every shared endpoint and hook. The screens show only what the active server supports (for example its rule kinds, from `src/servers/info.ts`). Features only one service has go in that service's own slice and are used by their own screens, so they only appear for that service.
+
+When the active server changes, `src/store/listeners.ts` resets every API cache so no screen shows another server's data.
+
+## Saved servers and passwords
+
+Server profiles are saved in AsyncStorage without their passwords. Passwords go to the iOS Keychain or Android Keystore through `expo-secure-store` (`src/services/secretStore.ts`) and are loaded into memory when the app starts. Pi-hole session ids are kept in memory only (`sessionSlice`).
+
+## Adding a new server type
+
+1. Add the type to `ServerType` in `src/types/models.ts`.
+2. Create `src/servers/<name>/` with a base query (URL root and authentication), response types (`dtos.ts`), mappers into the app's models, and an `api.ts` that creates the slice with the shared endpoints. Look at `src/servers/pihole/` and `src/servers/adguard/` as examples.
+3. Register the slice's reducer and middleware in `src/store/index.ts` and its cache reset in `src/store/listeners.ts`.
+4. Add its entries to `serverEndpoints` and `serverHooks` in `src/servers/index.ts`, and to `SERVER_INFO` in `src/servers/info.ts`. TypeScript reports anything missing.
+5. Add its form hints (address example, password label) to `FORM_HINTS` in `src/screens/ConnectionScreen.tsx`.
+6. Add unit tests for any parsing logic, and describe the new server in the README.
+
+Features that only the new service has should live in its own slice and screens, not in the shared contract.
