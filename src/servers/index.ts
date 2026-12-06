@@ -93,6 +93,17 @@ export function useServerHooks(): ServerHooks {
   return serverHooks[useActiveServerType()];
 }
 
+/**
+ * Test Connection for a server that may not be the active one, such as a new server
+ * being added. It uses the API of the type chosen in the form, not the active server's.
+ * Both hooks are always called, so the hook order never changes.
+ */
+export function useTestConnection(serverType: ServerType): ReturnType<ServerHooks['useTestConnectionMutation']> {
+  const forPihole = serverHooks.pihole.useTestConnectionMutation();
+  const forAdguard = serverHooks.adguard.useTestConnectionMutation();
+  return serverType === 'adguard' ? forAdguard : forPihole;
+}
+
 /** Display name, login fields and rule kinds of the active server's service. */
 export function useServerInfo(): ServerInfo {
   return getServerInfo(useActiveServerType());
