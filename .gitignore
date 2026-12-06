@@ -31,3 +31,6 @@ Thumbs.db
 
 # Built APKs
 /builds
+
+# Claude Code worktrees (full project copies; keep them out of EAS build archives)
+.claude/worktrees/
