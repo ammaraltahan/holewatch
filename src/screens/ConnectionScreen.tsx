@@ -14,7 +14,7 @@ import {
   THEME_STORAGE_KEY,
   toggleTheme,
 } from '../store/piholeSlice';
-import { getServerInfo, SERVER_INFO, SERVER_TYPES, useServerHooks } from '../servers';
+import { getServerInfo, SERVER_INFO, SERVER_TYPES, useTestConnection } from '../servers';
 import type { AppPalette } from '../theme/colors';
 import type { SavedProfile, ServerType } from '../types/models';
 import { validateConnectionUrl } from '../utils/piholeRules';
@@ -48,10 +48,9 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
   const profiles = useAppSelector((s) => s.piholeUi.profiles);
   const activeProfileId = useAppSelector((s) => s.piholeUi.activeProfileId);
   const theme = useAppSelector((s) => s.piholeUi.theme);
-  const { useTestConnectionMutation } = useServerHooks();
-  const [testConnection, { isLoading: isTesting }] = useTestConnectionMutation();
 
   const [serverType, setServerType] = useState<ServerType>(profile?.serverType ?? 'pihole');
+  const [testConnection, { isLoading: isTesting }] = useTestConnection(serverType);
   const [label, setLabel] = useState(profile?.label ?? '');
   const [baseUrl, setBaseUrl] = useState(profile?.baseUrl ?? '');
   const [username, setUsername] = useState(profile?.username ?? '');
