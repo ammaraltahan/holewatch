@@ -12,7 +12,7 @@ Monitor your DNS ad blocker, pause blocking, browse the query log and manage all
 
 </div>
 
-HoleWatch is a **Pi-hole app and AdGuard Home app for Android and iOS**. It connects straight from your phone to your own server over your home network or Tailscale. There is no account, no cloud service and no extra server to run.
+HoleWatch is a **mobile app for Pi-hole and AdGuard Home, for Android and iOS**. It connects straight from your phone to your own server over your home network or Tailscale. There is no account, no cloud service and no extra server to run.
 
 <div align="center">
 <img src="docs/screenshots/overview.png" width="23%" alt="HoleWatch dashboard showing DNS filtering status, pause buttons, query totals, percent blocked and a traffic chart" />
@@ -117,4 +117,4 @@ Have a request? [Open an issue](https://github.com/archmill/holewatch/issues/new
 
 ## Disclaimer
 
-HoleWatch is an independent project. It isn't affiliated with, endorsed by or sponsored by Pi-hole or AdGuard. Pi-hole, AdGuard and AdGuard Home are trademarks of their respective owners.
+HoleWatch is a third-party app and an independent project. It isn't made by, affiliated with, endorsed by or sponsored by Pi-hole or AdGuard. Pi-hole, AdGuard and AdGuard Home are trademarks of their respective owners.
