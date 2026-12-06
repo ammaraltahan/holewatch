@@ -22,7 +22,7 @@ export function QueryStatus({ palette, isLoading, error, onRetry, loadingText }:
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color={palette.emerald} />
-        <Text style={[styles.sub, { color: palette.textSubtle }]}>{loadingText ?? 'Connecting to Pi-hole...'}</Text>
+        <Text style={[styles.sub, { color: palette.textSubtle }]}>{loadingText ?? 'Connecting to server...'}</Text>
       </View>
     );
   }

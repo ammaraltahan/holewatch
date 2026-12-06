@@ -10,13 +10,14 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useAddDomainMutation } from '../api/endpoints/domainsApi';
 import { getErrorMessage } from '../api/errors';
+import { useServerHooks, useServerInfo } from '../servers';
 import { useAppDispatch, useAppSelector } from '../store';
 import { setActionBanner, setSheetDomain } from '../store/piholeSlice';
 import type { AppPalette } from '../theme/colors';
-import type { RuleKind, RuleType } from '../types/pihole';
-import { suggestRegexFromDomain, validateDomainInput } from '../utils/piholeRules';
+import type { RuleKind, RuleType } from '../types/models';
+import { RULE_KIND_LABELS, suggestRegexFromDomain, validateDomainInput } from '../utils/piholeRules';
+import { RuleKindSelector } from './RuleKindSelector';
 
 interface RuleModalProps {
   palette: AppPalette;
@@ -25,7 +26,9 @@ interface RuleModalProps {
 export function RuleModal({ palette }: RuleModalProps) {
   const dispatch = useAppDispatch();
   const sheetDomain = useAppSelector((s) => s.piholeUi.sheetDomain);
+  const { useAddDomainMutation } = useServerHooks();
   const [addRule, { isLoading }] = useAddDomainMutation();
+  const { ruleKinds } = useServerInfo();
 
   const [type, setType] = useState<RuleType>('deny');
   const [kind, setKind] = useState<RuleKind>('exact');
@@ -37,7 +40,7 @@ export function RuleModal({ palette }: RuleModalProps) {
     if (sheetDomain) {
       setDomainInput(sheetDomain);
       setType('deny');
-      setKind('exact');
+      setKind(ruleKinds[0]);
       setComment('Added from HoleWatch mobile');
       setErrorMsg(null);
     }
@@ -53,7 +56,7 @@ export function RuleModal({ palette }: RuleModalProps) {
     setKind(nextKind);
     if (nextKind === 'regex' && sheetDomain) {
       setDomainInput(suggestRegexFromDomain(sheetDomain, 'subdomains'));
-    } else if (nextKind === 'exact' && sheetDomain) {
+    } else if (nextKind !== 'regex' && sheetDomain) {
       setDomainInput(sheetDomain);
     }
     setErrorMsg(null);
@@ -75,7 +78,7 @@ export function RuleModal({ palette }: RuleModalProps) {
 
       dispatch(
         setActionBanner(
-          `${type === 'deny' ? 'Blocked' : 'Allowed'} (${kind === 'regex' ? 'Regex' : 'Literal'}): ${
+          `${type === 'deny' ? 'Blocked' : 'Allowed'} (${RULE_KIND_LABELS[kind].label}): ${
             validation.normalized
           }`
         )
@@ -98,7 +101,7 @@ export function RuleModal({ palette }: RuleModalProps) {
             <View>
               <Text style={[styles.sheetTitle, { color: palette.text }]}>Create Domain Rule</Text>
               <Text style={[styles.sheetSubtitle, { color: palette.textSubtle }]}>
-                Block or allow using literal domain or regex
+                Block or allow a domain or pattern
               </Text>
             </View>
             <Pressable
@@ -141,36 +144,7 @@ export function RuleModal({ palette }: RuleModalProps) {
             </Pressable>
           </View>
 
-          <View style={styles.segmentRow}>
-            <Pressable
-              onPress={() => handleKindChange('exact')}
-              style={[
-                styles.segmentBtn,
-                {
-                  borderColor: kind === 'exact' ? palette.text : palette.border,
-                  backgroundColor: kind === 'exact' ? palette.surface : palette.surfaceAlt,
-                },
-              ]}
-            >
-              <Text style={[styles.segmentText, { color: kind === 'exact' ? palette.text : palette.textMuted }]}>
-                Literal Domain
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => handleKindChange('regex')}
-              style={[
-                styles.segmentBtn,
-                {
-                  borderColor: kind === 'regex' ? palette.text : palette.border,
-                  backgroundColor: kind === 'regex' ? palette.surface : palette.surfaceAlt,
-                },
-              ]}
-            >
-              <Text style={[styles.segmentText, { color: kind === 'regex' ? palette.text : palette.textMuted }]}>
-                Regex Pattern
-              </Text>
-            </Pressable>
-          </View>
+          <RuleKindSelector palette={palette} kinds={ruleKinds} value={kind} onChange={handleKindChange} />
 
           {kind === 'regex' && sheetDomain && (
             <View style={styles.helperRow}>

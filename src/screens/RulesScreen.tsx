@@ -1,19 +1,16 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  useAddDomainMutation,
-  useDeleteDomainMutation,
-  useGetDomainsQuery,
-} from '../api/endpoints/domainsApi';
 import { getErrorMessage } from '../api/errors';
 import { QueryStatus } from '../components/QueryStatus';
-import { usePiholeQueryOptions } from '../hooks/usePiholeQueryOptions';
+import { RuleKindSelector } from '../components/RuleKindSelector';
+import { useServerHooks, useServerInfo } from '../servers';
+import { useServerQueryOptions } from '../hooks/useServerQueryOptions';
 import { useAppDispatch } from '../store';
 import { setActionBanner } from '../store/piholeSlice';
 import type { AppPalette } from '../theme/colors';
-import type { DomainRule, RuleKind, RuleType } from '../types/pihole';
-import { evaluateDomainAgainstRules, validateDomainInput } from '../utils/piholeRules';
+import type { DomainRule, RuleKind, RuleType } from '../types/models';
+import { evaluateDomainAgainstRules, RULE_KIND_LABELS, validateDomainInput } from '../utils/piholeRules';
 
 interface RulesScreenProps {
   palette: AppPalette;
@@ -25,17 +22,20 @@ const REGEX_PRESETS: Array<{ label: string; pattern: string; comment: string }> 
   { label: 'DoubleClick', pattern: 'doubleclick\\.net$', comment: 'Block doubleclick domain tree' },
 ];
 
-type RuleFilter = 'all' | 'deny-exact' | 'deny-regex' | 'allow';
+/** `all`, `allow`, or deny rules of one kind. */
+type RuleFilter = 'all' | 'allow' | RuleKind;
 
 export function RulesScreen({ palette }: RulesScreenProps) {
   const dispatch = useAppDispatch();
   // Rules change rarely and are refetched after every add/delete, so no polling.
-  const { skip } = usePiholeQueryOptions();
+  const { skip } = useServerQueryOptions();
+  const { useAddDomainMutation, useDeleteDomainMutation, useGetDomainsQuery } = useServerHooks();
   const domainsQuery = useGetDomainsQuery(undefined, { skip });
   const rules = useMemo(() => domainsQuery.data ?? [], [domainsQuery.data]);
 
   const [addRule, { isLoading: isAdding }] = useAddDomainMutation();
   const [deleteRule] = useDeleteDomainMutation();
+  const { ruleKinds } = useServerInfo();
 
   const [type, setType] = useState<RuleType>('deny');
   const [kind, setKind] = useState<RuleKind>('exact');
@@ -46,6 +46,11 @@ export function RulesScreen({ palette }: RulesScreenProps) {
   const [probeDomain, setProbeDomain] = useState('');
   const [filter, setFilter] = useState<RuleFilter>('all');
 
+  // Another server may not support the chosen kind (e.g. Pi-hole has no subdomain rules).
+  useEffect(() => {
+    if (!ruleKinds.includes(kind)) setKind(ruleKinds[0]);
+  }, [ruleKinds, kind]);
+
   const validation = useMemo(() => validateDomainInput(domainInput, kind), [domainInput, kind]);
   const evaluation = useMemo(() => {
     const clean = probeDomain.trim();
@@ -55,10 +60,9 @@ export function RulesScreen({ palette }: RulesScreenProps) {
 
   const filteredRules = useMemo(() => {
     return rules.filter((r) => {
-      if (filter === 'deny-exact') return r.type === 'deny' && r.kind === 'exact';
-      if (filter === 'deny-regex') return r.type === 'deny' && r.kind === 'regex';
+      if (filter === 'all') return true;
       if (filter === 'allow') return r.type === 'allow';
-      return true;
+      return r.type === 'deny' && r.kind === filter;
     });
   }, [rules, filter]);
 
@@ -88,7 +92,7 @@ export function RulesScreen({ palette }: RulesScreenProps) {
       }).unwrap();
       dispatch(
         setActionBanner(
-          `Added ${type === 'deny' ? 'Deny' : 'Allow'} (${kind === 'regex' ? 'Regex' : 'Literal'}): ${
+          `Added ${type === 'deny' ? 'Deny' : 'Allow'} (${RULE_KIND_LABELS[kind].label}): ${
             validation.normalized
           }`
         )
@@ -114,7 +118,7 @@ export function RulesScreen({ palette }: RulesScreenProps) {
     <ScrollView contentContainerStyle={styles.container}>
       {/* Create Rule Card */}
       <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-        <Text style={[styles.cardTitle, { color: palette.text }]}>Add Literal or Regex Rule</Text>
+        <Text style={[styles.cardTitle, { color: palette.text }]}>Add Domain Rule</Text>
 
         <View style={styles.segmentRow}>
           <Pressable
@@ -147,42 +151,15 @@ export function RulesScreen({ palette }: RulesScreenProps) {
           </Pressable>
         </View>
 
-        <View style={styles.segmentRow}>
-          <Pressable
-            onPress={() => {
-              setKind('exact');
-              setFormError(null);
-            }}
-            style={[
-              styles.segmentBtn,
-              {
-                borderColor: kind === 'exact' ? palette.text : palette.border,
-                backgroundColor: kind === 'exact' ? palette.surface : palette.surfaceAlt,
-              },
-            ]}
-          >
-            <Text style={[styles.segmentText, { color: kind === 'exact' ? palette.text : palette.textMuted }]}>
-              Literal Domain
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              setKind('regex');
-              setFormError(null);
-            }}
-            style={[
-              styles.segmentBtn,
-              {
-                borderColor: kind === 'regex' ? palette.text : palette.border,
-                backgroundColor: kind === 'regex' ? palette.surface : palette.surfaceAlt,
-              },
-            ]}
-          >
-            <Text style={[styles.segmentText, { color: kind === 'regex' ? palette.text : palette.textMuted }]}>
-              Regex Pattern
-            </Text>
-          </Pressable>
-        </View>
+        <RuleKindSelector
+          palette={palette}
+          kinds={ruleKinds}
+          value={kind}
+          onChange={(next) => {
+            setKind(next);
+            setFormError(null);
+          }}
+        />
 
         {kind === 'regex' && (
           <View style={styles.presetRow}>
@@ -208,7 +185,7 @@ export function RulesScreen({ palette }: RulesScreenProps) {
             setDomainInput(val);
             setFormError(null);
           }}
-          placeholder={kind === 'regex' ? '^telemetry(-v[0-9]+)?\\.' : 'tracker.example.com'}
+          placeholder={RULE_KIND_LABELS[kind].placeholder}
           placeholderTextColor={palette.textSubtle}
           autoCapitalize="none"
           autoCorrect={false}
@@ -286,16 +263,15 @@ export function RulesScreen({ palette }: RulesScreenProps) {
       {/* Filter Tabs */}
       <View style={styles.filterRow}>
         {[
-          { key: 'all', label: `All (${rules.length})` },
-          { key: 'deny-exact', label: 'Literal' },
-          { key: 'deny-regex', label: 'Regex' },
-          { key: 'allow', label: 'Allow' },
+          { key: 'all' as RuleFilter, label: `All (${rules.length})` },
+          ...ruleKinds.map((k) => ({ key: k as RuleFilter, label: RULE_KIND_LABELS[k].filter })),
+          { key: 'allow' as RuleFilter, label: 'Allow' },
         ].map((tab) => {
           const active = filter === tab.key;
           return (
             <Pressable
               key={tab.key}
-              onPress={() => setFilter(tab.key as RuleFilter)}
+              onPress={() => setFilter(tab.key)}
               style={[
                 styles.filterTab,
                 {
@@ -346,7 +322,7 @@ export function RulesScreen({ palette }: RulesScreenProps) {
                   </View>
                   <View style={[styles.badge, { backgroundColor: palette.surfaceAlt }]}>
                     <Text style={[styles.badgeText, { color: palette.textMuted }]}>
-                      {rule.kind === 'regex' ? 'REGEX' : 'LITERAL'}
+                      {RULE_KIND_LABELS[rule.kind].badge}
                     </Text>
                   </View>
                 </View>

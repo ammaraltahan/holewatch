@@ -1,14 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { RECENT_QUERIES_LENGTH, useGetQueriesQuery } from '../api/endpoints/queriesApi';
 import { QueryStatus } from '../components/QueryStatus';
-import { usePiholeQueryOptions } from '../hooks/usePiholeQueryOptions';
+import { useServerQueryOptions } from '../hooks/useServerQueryOptions';
+import { RECENT_QUERIES_LENGTH, useServerHooks } from '../servers';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { useAppDispatch, useAppSelector } from '../store';
 import { selectIsLivePolling, setSheetDomain, toggleLivePolling } from '../store/piholeSlice';
 import type { AppPalette } from '../theme/colors';
-import type { QueryLogEntry, QueryOutcome } from '../types/pihole';
+import type { QueryLogEntry, QueryOutcome } from '../types/models';
 import { filterQueries, formatRelativeTime } from '../utils/piholeRules';
 
 interface QueryLogScreenProps {
@@ -25,7 +25,8 @@ const STATUS_TABS: Array<{ key: 'all' | QueryOutcome; label: string }> = [
 export function QueryLogScreen({ palette }: QueryLogScreenProps) {
   const dispatch = useAppDispatch();
   const isLivePolling = useAppSelector(selectIsLivePolling);
-  const queriesQuery = useGetQueriesQuery({ length: RECENT_QUERIES_LENGTH }, usePiholeQueryOptions());
+  const { useGetQueriesQuery } = useServerHooks();
+  const queriesQuery = useGetQueriesQuery({ length: RECENT_QUERIES_LENGTH }, useServerQueryOptions());
   const { refreshing, onRefresh } = usePullToRefresh([queriesQuery.refetch]);
   const queries = queriesQuery.data;
 

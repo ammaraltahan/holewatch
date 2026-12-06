@@ -1,20 +1,22 @@
 # HoleWatch
 
-A mobile app for monitoring and managing [Pi-hole](https://pi-hole.net/) v6 servers, built with React Native, Expo and Redux Toolkit (RTK Query).
+A mobile app for monitoring and managing self-hosted DNS filtering servers, [Pi-hole](https://pi-hole.net/) v6 and [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome), built with React Native, Expo and Redux Toolkit (RTK Query). The app talks directly to your server; no extra backend is needed.
 
 ## Features
 
-- **Dashboard:** total and blocked queries, percent blocked, active clients, a 24-bucket traffic chart, and top blocked domains, permitted domains and clients. It polls automatically at an interval you choose.
-- **Blocking control:** pause DNS blocking for 5 or 15 minutes, disable it, or resume it from the dashboard or the header.
+- **Dashboard:** total and blocked queries, percent blocked, active clients (Pi-hole), a 24-bucket traffic chart, and top blocked domains, permitted domains and clients. It polls automatically at an interval you choose.
+- **Blocking control:** pause DNS blocking (AdGuard Home: protection) for 5 or 15 minutes, disable it, or resume it from the dashboard or the header.
 - **Query log:** recent DNS queries with search and status filters (blocked, allowed, cached). Tap any domain to add a rule for it.
-- **Domain rules:** add or remove allow and deny rules, as exact domains or regular expressions, with input validation, regex presets and a rule match tester.
-- **Multiple servers:** save several Pi-holes and switch between them on the Connect tab.
+- **Domain rules:** add or remove allow and deny rules, as exact domains or regular expressions, with input validation, regex presets and a rule match tester. On AdGuard Home you can also add rules for a domain and all its subdomains (`||example.com^`). Rules are AdGuard Home's custom filtering rules; lines the app can't show (such as rules with `$` modifiers) are left untouched.
+- **Multiple servers:** save several Pi-hole and AdGuard Home servers and switch between them on the Connect tab.
 - **Secure credentials:** passwords are kept in the iOS Keychain or Android Keystore through `expo-secure-store`, never in plain storage.
 
 ## Requirements
 
-- Pi-hole **v6 or later**. The legacy v5 API (`/admin/api.php`) isn't supported.
-- Your phone must be able to reach the Pi-hole, for example on the same LAN or over Tailscale. Plain `http://` addresses work; local networking is enabled in `app.json`.
+- One of:
+  - Pi-hole **v6 or later**. The legacy v5 API (`/admin/api.php`) isn't supported. Sign in with the web password or an app password.
+  - **AdGuard Home**. Use the address of its web interface, including the port (for example `http://192.168.1.10:3000`), and its username and password.
+- Your phone must be able to reach the server, for example on the same LAN or over Tailscale. Plain `http://` addresses work; local networking is enabled in `app.json`.
 - Node.js and npm.
 - To build the app: an [Expo](https://expo.dev/) account for cloud builds with EAS, or Android Studio with the Android SDK for local builds.
 
@@ -53,7 +55,7 @@ HoleWatch uses native modules (such as `expo-secure-store`), so it runs in a **d
    npm start
    ```
 
-4. In the app, open the **Connect** tab (it opens there on first launch). Add your server's address, such as `http://192.168.1.10`, and your Pi-hole web or app password. Use **Test Connection** to check it before saving.
+4. In the app, open the **Connect** tab (it opens there on first launch). Choose **Pi-hole** or **AdGuard Home**, then add your server's address, such as `http://192.168.1.10` (for AdGuard Home, include the web interface port, such as `:3000`), and its password. AdGuard Home also needs the username. Use **Test Connection** to check it before saving.
 
 > **Windows builds:** the `plugins/withLatestCmake.js` config plugin points Gradle at the newest CMake in your Android SDK, because the default CMake can't handle the long build paths React Native creates on Windows. Install a recent CMake through the Android SDK Manager and enable Windows long paths (`LongPathsEnabled = 1`).
 
@@ -85,16 +87,18 @@ Local release builds are signed with Expo's debug key: fine for your own devices
 ```
 App.tsx                  App shell: header, tabs, storage hydration
 src/
-  api/
-    piholeApi.ts         RTK Query API slice (createApi)
-    baseQuery.ts         Base query: active server, v6 login, session renewal, retry on 401
-    piholeDtos.ts        Raw Pi-hole v6 response types
-    errors.ts            Turns API errors into readable messages
-    endpoints/           Endpoints per resource: stats, queries, blocking, domains, connection
+  api/errors.ts          Turns API errors into readable messages
+  servers/               One RTK Query slice per DNS service
+    index.ts             The two lookup tables (endpoints, hooks) and useServerHooks
+    types.ts             The hooks every server must provide
+    info.ts              Per-service facts for the UI (name, login fields, rule kinds)
+    baseQuery.ts         Request helpers shared by the servers' base queries
+    pihole/              Pi-hole v6: slice, base query with session login, mappers
+    adguard/             AdGuard Home: slice, Basic-auth base query, mappers, custom-rule syntax
   store/
     index.ts             Store setup, refetch on app focus
     piholeSlice.ts       UI state and saved server profiles
-    sessionSlice.ts      Pi-hole login sessions (in memory)
+    sessionSlice.ts      Login sessions, e.g. Pi-hole's (in memory)
     listeners.ts         Clears the API cache when the active server changes
   screens/               Overview, Queries, Rules and Connect tabs
   components/            Shared UI (traffic chart, rule sheet, loading and error state)
@@ -104,7 +108,14 @@ src/
 plugins/                 Expo config plugins
 ```
 
-Endpoints follow RTK Query conventions: each one declares its request with `query`, maps the raw response to an app model in `transformResponse`, and uses cache tags so rule changes refresh the list automatically. Screens subscribe only to the data they show, and the cache shares results between screens.
+Each server has its own RTK Query slice (`piholeApi`, `adguardApi`) with its own base query and authentication. Endpoints are plain RTK Query: a `query` plus a `transformResponse` that maps the response to the app's models, and cache tags so rule changes refresh the list automatically. An endpoint that needs several requests (such as AdGuard Home's summary) uses `queryFn` with `fetchWithBQ`.
+
+`src/servers/index.ts` holds two lookup tables keyed by server type, built from the same slices:
+
+- `serverHooks` is for screens. `useServerHooks()` returns the active server's hooks, so a screen writes `const { useGetSummaryQuery } = useServerHooks()` and never checks the server type.
+- `serverEndpoints` is for code outside React components, such as `store.dispatch(serverEndpoints[type].getSummary.initiate())`.
+
+TypeScript checks that every server provides every shared endpoint and hook. Features only one service has (AdGuard Home's parental control, say) go in that service's own slice and are used directly by their own screens, so they only appear for that service. To support another service, add a slice and an entry in each table.
 
 ## License
 
