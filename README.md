@@ -5,7 +5,7 @@
 **A free, open-source mobile app for Pi-hole and AdGuard Home.**
 Monitor your DNS ad blocker, pause blocking, browse the query log and manage allow and block rules, from your phone.
 
-[![CI](https://github.com/ammaraltahan/holewatch/actions/workflows/ci.yml/badge.svg)](https://github.com/ammaraltahan/holewatch/actions/workflows/ci.yml)
+[![CI](https://github.com/archmill/holewatch/actions/workflows/ci.yml/badge.svg)](https://github.com/archmill/holewatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Platforms: Android and iOS](https://img.shields.io/badge/platforms-Android%20%7C%20iOS-blue)
 ![Works with Pi-hole v6 and AdGuard Home](https://img.shields.io/badge/works%20with-Pi--hole%20v6%20%7C%20AdGuard%20Home-orange)
@@ -64,7 +64,7 @@ This comparison is based on the projects' public pages when this was written and
 
 HoleWatch isn't on an app store yet.
 
-- **Android:** download the APK from the [Releases page](https://github.com/ammaraltahan/holewatch/releases) if one is available, or [build it yourself](docs/DEVELOPMENT.md#build-an-installable-apk) with `npm run build:apk`.
+- **Android:** download the APK from the [Releases page](https://github.com/archmill/holewatch/releases) if one is available, or [build it yourself](docs/DEVELOPMENT.md#build-an-installable-apk) with `npm run build:apk`.
 - **iOS:** the code is cross-platform, but iOS builds need an Apple developer account and are not regularly tested. See [Development](docs/DEVELOPMENT.md).
 
 ## Connect to your server
@@ -109,7 +109,7 @@ Ideas, not promises:
 - Alerts and background checks.
 - More DNS services.
 
-Have a request? [Open an issue](https://github.com/ammaraltahan/holewatch/issues/new/choose).
+Have a request? [Open an issue](https://github.com/archmill/holewatch/issues/new/choose).
 
 ## License
 

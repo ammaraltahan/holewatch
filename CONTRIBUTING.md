@@ -4,7 +4,7 @@ Thanks for helping. Bug reports, ideas, documentation fixes and code are all wel
 
 ## Report a bug or ask for a feature
 
-[Open an issue](https://github.com/ammaraltahan/holewatch/issues/new/choose) and pick the matching form. For a bug, include:
+[Open an issue](https://github.com/archmill/holewatch/issues/new/choose) and pick the matching form. For a bug, include:
 
 - Your server type and version (Pi-hole v6.x or AdGuard Home v0.107.x) and how you reach it (LAN, Tailscale, HTTPS).
 - Your phone, OS version and the HoleWatch version.
