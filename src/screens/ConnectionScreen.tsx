@@ -384,6 +384,10 @@ export function ConnectionScreen({ palette }: ConnectionScreenProps) {
           <Text style={[styles.themeSwitch, { color: palette.emerald }]}>Switch</Text>
         </Pressable>
       </View>
+
+      <Text style={[styles.disclaimer, { color: palette.textMuted }]}>
+        HoleWatch is a third-party app. It isn't made, endorsed or supported by Pi-hole or AdGuard.
+      </Text>
     </ScrollView>
   );
 }
@@ -435,6 +439,11 @@ const styles = StyleSheet.create({
   },
   serverText: {
     flex: 1,
+  },
+  disclaimer: {
+    fontSize: 11,
+    textAlign: 'center',
+    marginTop: 4,
   },
   serverLabel: {
     fontSize: 14,

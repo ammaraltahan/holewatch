@@ -17,6 +17,7 @@ import {
   type ServerTarget,
 } from '../baseQuery';
 import type { AuthResponseDto } from './dtos';
+import { logoutPiholeSession } from './logout';
 
 const API_ROOT = '/api';
 
@@ -103,14 +104,8 @@ async function requestOnce(
     api,
     extraOptions
   );
-  if (sid) {
-    // Pi-hole limits concurrent sessions; release the one we opened.
-    await rawBaseQuery(
-      withHeaders({ url: '', method: 'DELETE' }, toApiUrl(server, API_ROOT, '/auth'), sidHeader(sid)),
-      api,
-      extraOptions
-    );
-  }
+  // Pi-hole limits concurrent sessions; release the one we opened.
+  if (sid) await logoutPiholeSession(server.baseUrl, sid);
   return result;
 }
 
