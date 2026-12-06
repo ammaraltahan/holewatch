@@ -5,11 +5,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ammaraltahan/holewatch.git"
+    "url": "git+https://github.com/archmill/holewatch.git"
   },
-  "homepage": "https://github.com/ammaraltahan/holewatch#readme",
+  "homepage": "https://github.com/archmill/holewatch#readme",
   "bugs": {
-    "url": "https://github.com/ammaraltahan/holewatch/issues"
+    "url": "https://github.com/archmill/holewatch/issues"
   },
   "keywords": [
     "pihole",
