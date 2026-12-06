@@ -87,6 +87,8 @@ No server at hand? `npm run demo` starts a fake Pi-hole and AdGuard Home with ma
 
 To report a security problem, read [SECURITY.md](SECURITY.md).
 
+The full [privacy policy](docs/PRIVACY.md) is a draft until the app is published. Maintainers planning a store release can use the [publishing checklist](docs/PUBLISHING.md).
+
 ## FAQ
 
 **Does HoleWatch work with Pi-hole v5?** No. It uses the Pi-hole v6 REST API.
