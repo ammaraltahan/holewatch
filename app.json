@@ -37,6 +37,11 @@
         "backgroundImage": "./assets/adaptive-background.png",
         "monochromeImage": "./assets/adaptive-monochrome.png"
       }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "77257ae9-6844-4eb9-96c2-3d0c2b66d59f"
+      }
     }
   }
 }
