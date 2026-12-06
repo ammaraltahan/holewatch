@@ -5,7 +5,7 @@ How to run, test and build HoleWatch. For how the code is organized, see [ARCHIT
 ## Requirements
 
 - Node.js 22 or later and npm.
-- A Pi-hole v6 or AdGuard Home server your phone or emulator can reach, to try the app against.
+- A Pi-hole v6 or AdGuard Home server your phone or emulator can reach, to try the app against. No server? Use the [demo server](#try-it-without-a-server).
 - To build the app: an [Expo](https://expo.dev/) account for cloud builds with EAS, or Android Studio with the Android SDK for local builds.
 
 ## Commands
@@ -17,6 +17,7 @@ How to run, test and build HoleWatch. For how the code is organized, see [ARCHIT
 | `npm run android` / `npm run ios` | Build and run on an emulator or connected device |
 | `npm run typecheck` | Type-check the project with `tsc` |
 | `npm test` | Run the unit tests (Node's test runner, through `tsx`) |
+| `npm run demo` | Start a fake Pi-hole and AdGuard Home with made-up data (see [Try it without a server](#try-it-without-a-server)) |
 | `npm run build:apk` | Build a standalone release APK locally and copy it to `builds/` (add `-- --debug` for a dev-client APK) |
 | `npm run icons` | Regenerate the app icons in `assets/` from `scripts/generate-icons.mjs` |
 | `npm run build:dev:android` / `npm run build:dev:ios` | Build a dev client with EAS |
@@ -59,6 +60,26 @@ HoleWatch uses native modules (such as `expo-secure-store`), so it runs in a **d
 4. In the app, open the **Connect** tab and add your server. Use **Test Connection** to check it before saving.
 
 > **Windows builds:** the `plugins/withLatestCmake.js` config plugin points Gradle at the newest CMake in your Android SDK, because the default CMake can't handle the long build paths React Native creates on Windows. Install a recent CMake through the Android SDK Manager and enable Windows long paths (`LongPathsEnabled = 1`).
+
+## Try it without a server
+
+`npm run demo` starts a fake Pi-hole v6 and AdGuard Home with made-up data (invented device names, generic domains, a live query log). It's handy for trying the app, developing a feature, or taking screenshots without exposing your own network.
+
+```bash
+npm run demo                 # listens on port 8080
+npm run demo -- --port 9000  # or another port
+```
+
+The script prints the addresses to use. In the app's **Connect** tab, add:
+
+| Server type | Address | Username | Password |
+|---|---|---|---|
+| Pi-hole | `http://<your computer's address>:8080` | | `demo` |
+| AdGuard Home | `http://<your computer's address>:8080` | `admin` | `demo` |
+
+Your phone and computer must be on the same network. Both fake servers share one port (Pi-hole answers under `/api`, AdGuard Home under `/control`). Changes you make, such as pausing blocking or adding rules, last until you stop the script. The demo is for local use only; don't expose it to the internet.
+
+The data is generated in `scripts/demo-server.mjs`, which is also a compact reference for the two APIs the app uses.
 
 ## Build an installable APK
 

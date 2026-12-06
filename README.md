@@ -67,6 +67,8 @@ HoleWatch isn't on an app store yet.
 
 Your phone needs to reach the server, for example on the same Wi-Fi or through [Tailscale](https://tailscale.com/) when you're away from home. Plain `http://` addresses work on a local network. If your server is reachable over `https://`, prefer that.
 
+No server at hand? `npm run demo` starts a fake Pi-hole and AdGuard Home with made-up data on your computer, so you can try the whole app. See [Try it without a server](docs/DEVELOPMENT.md#try-it-without-a-server).
+
 ## Privacy and security
 
 - **No tracking.** HoleWatch has no analytics, no crash reporting and no accounts. It makes network requests only to the servers you add.

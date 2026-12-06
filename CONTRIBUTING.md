@@ -14,7 +14,7 @@ For security problems, don't open a public issue. Follow [SECURITY.md](SECURITY.
 
 ## Set up
 
-See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) to run the app, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code is organized.
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) to run the app (you don't need a Pi-hole or AdGuard Home: `npm run demo` starts a fake one), and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code is organized.
 
 ## Send a pull request
 
@@ -34,6 +34,7 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) to run the app, and [docs/ARCHITE
 - Server code lives in `src/servers/<name>/`. Endpoints are plain RTK Query (`query` plus `transformResponse`); use `queryFn` with `fetchWithBQ` only for an operation that needs several requests.
 - Shared features go through the shared contract in `src/servers/types.ts`, so every server provides them. Features only one service has live in that service's own slice.
 - Add or update unit tests for parsing and validation logic.
+- If a feature needs new server data, add it to `scripts/demo-server.mjs` too, so others can try it without a real server.
 - Don't add analytics, tracking or any network request to a server other than the one the user added.
 - Write commit messages that say what changed and why, in the imperative ("Add AdGuard rule parser").
 
