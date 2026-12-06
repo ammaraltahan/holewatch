@@ -158,7 +158,8 @@ export const {
 
 export default piholeUiSlice.reducer;
 
-type StateWithUi = { piholeUi: PiHoleUiState };
+/** The part of the store these selectors read. Lets base queries read state without importing `RootState`. */
+export type StateWithUi = { piholeUi: PiHoleUiState };
 
 export const selectActiveProfile = (state: StateWithUi): SavedProfile | null => state.piholeUi.profile;
 export const selectIsLivePolling = (state: StateWithUi): boolean => state.piholeUi.isLivePolling;

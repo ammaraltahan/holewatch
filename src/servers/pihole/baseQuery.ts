@@ -1,6 +1,11 @@
 import type { BaseQueryApi, BaseQueryFn, FetchBaseQueryError } from '@reduxjs/toolkit/query/react';
-import type { RootState } from '../../store';
-import { selectSession, sessionCleared, sessionStarted, type ServerSession } from '../../store/sessionSlice';
+import {
+  selectSession,
+  sessionCleared,
+  sessionStarted,
+  type ServerSession,
+  type SessionState,
+} from '../../store/sessionSlice';
 import {
   noServerError,
   rawBaseQuery,
@@ -14,6 +19,10 @@ import {
 import type { AuthResponseDto } from './dtos';
 
 const API_ROOT = '/api';
+
+// Base queries read state through their own small types, not `RootState`: the store's
+// type is built from this slice, so naming `RootState` here would be circular.
+type StateWithSession = { session: SessionState };
 /** Renew a session this long before Pi-hole would expire it. */
 const SESSION_RENEW_MARGIN_MS = 15_000;
 
@@ -56,7 +65,7 @@ async function ensureSession(
   api: BaseQueryApi,
   extraOptions: object
 ): Promise<LoginResult> {
-  const cached = selectSession(api.getState() as RootState, server.id);
+  const cached = selectSession(api.getState() as StateWithSession, server.id);
   if (cached && cached.expiresAt - SESSION_RENEW_MARGIN_MS > Date.now()) {
     return { session: cached };
   }

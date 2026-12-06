@@ -4,8 +4,7 @@ import {
   type FetchArgs,
   type FetchBaseQueryError,
 } from '@reduxjs/toolkit/query/react';
-import type { RootState } from '../store';
-import { selectActiveProfile } from '../store/piholeSlice';
+import { selectActiveProfile, type StateWithUi } from '../store/piholeSlice';
 import type { ConnectionProfile } from '../types/models';
 
 /**
@@ -41,7 +40,7 @@ export function splitArgs(args: ServerArgs): ServerRequest {
 
 /** The target server: `target` if given, else the active profile. */
 export function resolveServer(api: BaseQueryApi, target?: ConnectionProfile): ServerTarget | null {
-  return target ?? selectActiveProfile(api.getState() as RootState);
+  return target ?? selectActiveProfile(api.getState() as StateWithUi);
 }
 
 export function toApiUrl(server: ConnectionProfile, apiRoot: string, url: string): string {
