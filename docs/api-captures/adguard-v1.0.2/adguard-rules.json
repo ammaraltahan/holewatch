@@ -1,0 +1,30 @@
+{
+  "source": "AdGuard Home v1.0.2, local test instance",
+  "request": "GET /control/filtering/status",
+  "question": 3,
+  "response": {
+    "filters": [
+      {
+        "url": "text-3",
+        "name": "device-3",
+        "id": 1,
+        "rules_count": 0,
+        "enabled": true
+      },
+      {
+        "url": "text-4",
+        "name": "device-4",
+        "id": 2,
+        "rules_count": 0,
+        "enabled": false
+      }
+    ],
+    "whitelist_filters": null,
+    "user_rules": [
+      "! holewatch-phase0:capture",
+      "||blocked.holewatch.example^"
+    ],
+    "interval": 24,
+    "enabled": true
+  }
+}
