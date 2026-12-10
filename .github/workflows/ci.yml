@@ -28,5 +28,8 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: Check the API script against the demo server
+        run: npm run verify:api
+
       - name: Bundle the Android app
         run: npx expo export --platform android --output-dir "$RUNNER_TEMP/export"

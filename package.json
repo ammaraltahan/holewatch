@@ -36,8 +36,9 @@
     "build:dev:ios": "eas build --profile development --platform ios",
     "icons": "node scripts/generate-icons.mjs",
     "build:apk": "node scripts/build-apk.mjs",
-    "test": "node --import tsx --test \"src/**/*.test.ts\"",
-    "demo": "node scripts/demo-server.mjs"
+    "test": "node --import tsx --test \"src/**/*.test.ts\" \"scripts/**/*.test.mjs\"",
+    "demo": "node scripts/demo-server.mjs",
+    "verify:api": "node scripts/verify-api.mjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
