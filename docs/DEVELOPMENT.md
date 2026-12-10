@@ -18,6 +18,7 @@ How to run, test and build HoleWatch. For how the code is organized, see [ARCHIT
 | `npm run typecheck` | Type-check the project with `tsc` |
 | `npm test` | Run the unit tests (Node's test runner, through `tsx`) |
 | `npm run demo` | Start a fake Pi-hole and AdGuard Home with made-up data (see [Try it without a server](#try-it-without-a-server)) |
+| `npm run verify:api` | Check the server API calls the app relies on (see [Checking server APIs](#checking-server-apis)) |
 | `npm run build:apk` | Build a standalone release APK locally and copy it to `builds/` (add `-- --debug` for a dev-client APK) |
 | `npm run icons` | Regenerate the app icons in `assets/` from `scripts/generate-icons.mjs` |
 | `npm run build:dev:android` / `npm run build:dev:ios` | Build a dev client with EAS |
@@ -100,9 +101,26 @@ npm run typecheck
 npm test
 ```
 
-Pull requests are also checked by GitHub Actions (`.github/workflows/ci.yml`), which runs the type-check, the tests and an Android bundle build.
+Pull requests are also checked by GitHub Actions (`.github/workflows/ci.yml`), which runs the type-check, the tests, the API check against the demo server and an Android bundle build.
 
-The tests cover the pure logic: rule validation and matching, and AdGuard Home's rule-line parsing. To test against a real server, run the app and use the Connect tab.
+The tests cover the pure logic: rule validation and matching, AdGuard Home's rule-line parsing, and the cleaner that anonymises API captures. To test against a real server, run the app and use the Connect tab.
+
+## Checking server APIs
+
+`npm run verify:api` calls the endpoints the app uses and confirms the fields it relies on are there. With no settings it checks the demo server.
+
+To check your own servers, set the variables for one or both, then run it. In PowerShell:
+
+```powershell
+$env:PIHOLE_URL = "http://192.168.1.10"
+$env:PIHOLE_PASSWORD = Read-Host "Pi-hole password" -MaskInput
+$env:ADGUARD_URL = "http://192.168.1.11:3000"
+$env:ADGUARD_USERNAME = "admin"
+$env:ADGUARD_PASSWORD = Read-Host "AdGuard Home password" -MaskInput
+npm run verify:api -- --out docs/api-captures
+```
+
+It only reads from your servers (apart from signing in to Pi-hole, and out again). With `--out`, it saves the responses after replacing addresses, device names, domains and other text, and removing credentials. Read the saved files before you commit them.
 
 ## Using your own Expo project
 
