@@ -1,0 +1,743 @@
+{
+  "source": "AdGuard Home v0.107.80, local test instance",
+  "request": "GET /control/querylog?limit=20",
+  "question": 1,
+  "response": {
+    "data": [
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.1",
+            "ttl": 10
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.2",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.2",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "0.16439600000000001",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "FilteredBlackList",
+        "rule": "text-2",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "||blocked.holewatch.example^"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:21.632289623-05:00",
+        "upstream": ""
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.3",
+            "ttl": 1
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.2",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.2",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "0.863229",
+        "question": {
+          "class": "IN",
+          "name": "allowed.holewatch.example",
+          "type": "A"
+        },
+        "reason": "NotFilteredNotFound",
+        "rules": [],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:21.629639-05:00",
+        "upstream": "text-3"
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.1",
+            "ttl": 10
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.4",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.4",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "0.07802200000000001",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "FilteredBlackList",
+        "rule": "text-2",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "||blocked.holewatch.example^"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:21.520860729-05:00",
+        "upstream": ""
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.1",
+            "ttl": 10
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.5",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.5",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "0.046695",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "FilteredBlackList",
+        "rule": "text-2",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "||blocked.holewatch.example^"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:21.519340406-05:00",
+        "upstream": ""
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.1",
+            "ttl": 10
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.2",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.2",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "0.212956",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "FilteredBlackList",
+        "rule": "text-2",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "||blocked.holewatch.example^"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:21.517696792-05:00",
+        "upstream": ""
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.3",
+            "ttl": 1
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.5",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.5",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "2.933073",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "NotFilteredWhiteList",
+        "rule": "text-4",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "@@||blocked.holewatch.example^$client=device-1"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:21.416406093-05:00",
+        "upstream": "text-3"
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.3",
+            "ttl": 1
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.2",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.2",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "4.814726",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "NotFilteredWhiteList",
+        "rule": "text-4",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "@@||blocked.holewatch.example^$client=device-1"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:21.416191407-05:00",
+        "upstream": "text-3"
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.1",
+            "ttl": 10
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.4",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.4",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "0.109998",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "FilteredBlackList",
+        "rule": "text-2",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "||blocked.holewatch.example^"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:21.416005369-05:00",
+        "upstream": ""
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.3",
+            "ttl": 1
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.5",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.5",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "2.318266",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "NotFilteredWhiteList",
+        "rule": "text-5",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "@@||blocked.holewatch.example^$client=device-2"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:21.209359319-05:00",
+        "upstream": "text-3"
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.1",
+            "ttl": 10
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.4",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.4",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "0.06250299999999999",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "FilteredBlackList",
+        "rule": "text-2",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "||blocked.holewatch.example^"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:21.208832336-05:00",
+        "upstream": ""
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.1",
+            "ttl": 10
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.2",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.2",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "0.155325",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "FilteredBlackList",
+        "rule": "text-2",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "||blocked.holewatch.example^"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:21.204895994-05:00",
+        "upstream": ""
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.3",
+            "ttl": 1
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.4",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.4",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "0.684534",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "NotFilteredWhiteList",
+        "rule": "text-5",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "@@||blocked.holewatch.example^$client=device-2"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:21.093232911-05:00",
+        "upstream": "text-3"
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.1",
+            "ttl": 10
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.5",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.5",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "0.10398199999999999",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "FilteredBlackList",
+        "rule": "text-2",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "||blocked.holewatch.example^"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:21.089789665-05:00",
+        "upstream": ""
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.1",
+            "ttl": 10
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.2",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.2",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "0.273088",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "FilteredBlackList",
+        "rule": "text-2",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "||blocked.holewatch.example^"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:21.088293836-05:00",
+        "upstream": ""
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.3",
+            "ttl": 1
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.2",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.2",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "4.734651",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "NotFilteredWhiteList",
+        "rule": "text-6",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "@@||blocked.holewatch.example^$client=192.0.2.2"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:20.857188194-05:00",
+        "upstream": "text-3"
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.1",
+            "ttl": 10
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.4",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.4",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "0.165517",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "FilteredBlackList",
+        "rule": "text-2",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "||blocked.holewatch.example^"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:20.856906075-05:00",
+        "upstream": ""
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.1",
+            "ttl": 10
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.5",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.5",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "0.075779",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "FilteredBlackList",
+        "rule": "text-2",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "||blocked.holewatch.example^"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:20.854848154-05:00",
+        "upstream": ""
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.1",
+            "ttl": 10
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.4",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.4",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "0.086685",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "FilteredBlackList",
+        "rule": "text-2",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "||blocked.holewatch.example^"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:20.708506104-05:00",
+        "upstream": ""
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.1",
+            "ttl": 10
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.5",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.5",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "0.091851",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "FilteredBlackList",
+        "rule": "text-2",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "||blocked.holewatch.example^"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:20.705474925-05:00",
+        "upstream": ""
+      },
+      {
+        "answer": [
+          {
+            "type": "A",
+            "value": "192.0.2.1",
+            "ttl": 10
+          }
+        ],
+        "answer_dnssec": false,
+        "cached": false,
+        "client": "192.0.2.2",
+        "client_info": {
+          "whois": {},
+          "name": "",
+          "disallowed_rule": "192.0.2.2",
+          "disallowed": false
+        },
+        "client_proto": "",
+        "elapsedMs": "0.4855",
+        "filterId": 0,
+        "question": {
+          "class": "IN",
+          "name": "blocked.holewatch.example",
+          "type": "A"
+        },
+        "reason": "FilteredBlackList",
+        "rule": "text-2",
+        "rules": [
+          {
+            "filter_list_id": 0,
+            "text": "||blocked.holewatch.example^"
+          }
+        ],
+        "status": "NOERROR",
+        "time": "2026-12-09T23:53:20.701521343-05:00",
+        "upstream": ""
+      }
+    ],
+    "oldest": "2026-12-09T23:53:20.701521343-05:00"
+  }
+}

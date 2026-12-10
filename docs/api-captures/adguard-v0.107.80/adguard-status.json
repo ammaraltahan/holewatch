@@ -1,0 +1,19 @@
+{
+  "source": "AdGuard Home v0.107.80, local test instance",
+  "request": "GET /control/status",
+  "question": 6,
+  "response": {
+    "version": "v0.107.80",
+    "language": "",
+    "dns_addresses": [
+      "text-1"
+    ],
+    "dns_port": 5353,
+    "http_port": 3333,
+    "protection_disabled_duration": 0,
+    "start_time": 1796878385328.3364,
+    "protection_enabled": true,
+    "dhcp_available": true,
+    "running": true
+  }
+}
