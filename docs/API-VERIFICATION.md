@@ -2,7 +2,15 @@
 
 What real servers actually do, for the API behaviour HoleWatch plans to rely on. Part A covers filtering the query log (question 1), tagging rules (3), allowing a domain for one device (5) and whether the server keeps per-device data (6).
 
-**Status:** AdGuard Home tested. Pi-hole not tested yet. Nothing here is signed off.
+**Status:** both servers tested locally. Nothing here is signed off.
+
+## Overall
+
+| Area | Pi-hole | AdGuard Home |
+|---|---|---|
+| Troubleshoot capture | **Go** | **Adjust:** no time filter, so filter by time on the phone |
+| Temporary allows | **Go** | **Go** |
+| Allow for one device | Works, needs a group and a client entry as well as the rule | Works, one rule |
 
 ## AdGuard Home
 
@@ -69,4 +77,70 @@ Both are read from `GET /control/querylog/config`, so the app can check them bef
 
 ## Pi-hole
 
-Not tested yet.
+Tested on 2026-12-10 with **FTL v6.9**, the official Linux engine started locally with known traffic from several loopback addresses and a one-domain blocklist.
+
+To repeat it, see the comment at the top of [`scripts/verify-api/pihole-local.sh`](../scripts/verify-api/pihole-local.sh).
+
+### Summary
+
+| Area | Verdict | Why |
+|---|---|---|
+| Troubleshoot capture | **Go** | The server filters by device and time, and paging has no gaps. |
+| Temporary allows | **Go** | Tagged rules are easy to find and remove, existing rules aren't overwritten, and an app password is enough. |
+
+### Question 1: filter the query log by device and time
+
+`GET /api/queries` with `from`, `until` and `client_ip` returned exactly the matching queries.
+
+- `from` and `until` are Unix seconds and accept fractions. Timestamps look like `1796879597.97434`.
+- `client_ip` is exact. `*` works as a wildcard (`127.0.0.1*`).
+- A parameter named `client` is **silently ignored** and returns every device. Use `client_ip`.
+- Page with `length` and `start`, and send back the `cursor` from the first response. With it there were no gaps or repeats while new queries arrived. Without it, pages repeated queries.
+
+**Capture design that follows:** one request with `client_ip`, `from` and `until`, paged with `start` and `cursor`.
+
+### Question 3: tag rules
+
+- A `holewatch-temp:…` comment is stored exactly. A 3,000-character comment with non-ASCII text was too.
+- Adding a rule that already exists is refused (status 400) and the original is left alone.
+- The same domain can have separate allow and deny rules, exact and regex. Delete by all three: type, kind and domain.
+- **An update (`PUT`) that leaves out the comment erases it.** Always send the comment back.
+- Deleting a rule that's already gone answers 404, which cleanup can treat as done.
+
+**An app password is enough** for everything HoleWatch plans: reading queries and settings, adding and deleting rules, groups and clients, and pausing blocking. It can't change settings (status 403).
+
+Saving a new app password signs out existing sessions (status 401), so the app has to sign in again when that happens.
+
+### Question 5: allow a domain for one device
+
+A normal allow rule overrode the blocklist within about a tenth of a second, with no gravity rebuild. For one device it takes three things:
+
+1. A group, for example `holewatch-temp-<id>`.
+2. A client entry for the device in the default group (0) **and** the new group.
+3. The allow rule assigned to the new group only.
+
+Only that device was allowed. Deleting the three restored blocking.
+
+If the device already has a client entry, the app would have to add the group to it and take it out afterwards, without disturbing its other groups. That wasn't tested.
+
+### Question 6: per-device data
+
+By default the privacy level is 0 (everything shown), query logging is on, and queries are kept for 91 days.
+
+| Privacy level | Domain | Device | Capture |
+|---|---|---|---|
+| 0 | Shown | Shown | Works |
+| 1 | `hidden` | Shown | Useless: no domains |
+| 2 | `hidden` | `0.0.0.0` | Useless |
+| 3 | Nothing is returned | | Useless |
+
+The app can read `misc.privacylevel` first, with an app password, and say why a capture won't work.
+
+**Session limit:** Pi-hole allows 16 API sessions at once. The app should reuse one and log out when done.
+
+### Not tested
+
+- **Clients identified by MAC address, hostname or subnet,** and **IPv6 clients**.
+- **A device that already has a client entry** (see question 5).
+- **Queries older than Pi-hole keeps in memory.** Captures are recent, so they shouldn't need it.
+- **A real network** and a very large log.
