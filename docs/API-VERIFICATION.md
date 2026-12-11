@@ -2,7 +2,7 @@
 
 What real servers actually do, for the API behaviour HoleWatch plans to rely on. Part A covers filtering the query log (question 1), tagging rules (3), allowing a domain for one device (5) and whether the server keeps per-device data (6).
 
-**Status:** both servers tested locally. Nothing here is signed off.
+**Status:** Part A signed off by the project owner on 2026-12-11, based on local tests of both servers. What wasn't tested is listed under each server.
 
 ## Overall
 
