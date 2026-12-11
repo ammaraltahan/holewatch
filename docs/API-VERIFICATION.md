@@ -1,10 +1,13 @@
 # API verification (Phase 0)
 
-What real servers actually do, for the API behaviour HoleWatch plans to rely on. Part A covers filtering the query log (question 1), tagging rules (3), allowing a domain for one device (5) and whether the server keeps per-device data (6).
+What real servers actually do, for the API behaviour HoleWatch plans to rely on.
 
-**Status:** Part A signed off by the project owner on 2026-12-11, based on local tests of both servers. What wasn't tested is listed under each server.
+- **Part A:** filtering the query log (question 1), tagging rules (3), allowing a domain for one device (5) and whether the server keeps per-device data (6).
+- **[Part B](#part-b):** which list blocked a query (2), Pi-hole's Teleporter (4), device lists (7) and long-term history (8).
 
-## Overall
+**Status:** Parts A and B signed off by the project owner on 2026-12-11, based on local tests of both servers. What wasn't tested is listed in each part.
+
+## Part A overall
 
 | Area | Pi-hole | AdGuard Home |
 |---|---|---|
@@ -40,7 +43,7 @@ To repeat it, see the comment at the top of [`scripts/verify-api/adguard-local.m
 
 **Timestamps** have nanosecond precision and the server's UTC offset, for example `2026-12-09T23:52:55.753956392-05:00`. Compare them as times, not as text.
 
-**Capture design that follows:** request `search="<client IP>"` with `limit=500` and `offset` 0, 500, 1000…, remove repeats, and stop after the first page that reaches past the capture's start time (read one more, because order isn't strict). Then keep only entries inside the window.
+**Capture design that follows:** request `search="<client IP>"` with `limit=500` and `offset` 0, 500, 1000… (send `offset` even when it's 0: see [question 8](#question-8-long-term-history)), remove repeats, and stop after the first page that reaches past the capture's start time (read one more, because order isn't strict). Then keep only entries inside the window.
 
 ### Question 3: tag rules
 
@@ -72,7 +75,6 @@ Both are read from `GET /control/querylog/config`, so the app can check them bef
 
 - **Rules or saved clients by MAC address.** This needs AdGuard Home to be the DHCP server.
 - **IPv6 clients.**
-- **A very large log.** Whether one search stops partway through a log of hundreds of thousands of entries is unknown.
 - **A real network:** how many pages a 30-minute capture needs there.
 
 ## Pi-hole
@@ -144,3 +146,94 @@ The app can read `misc.privacylevel` first, with an app password, and say why a 
 - **A device that already has a client entry** (see question 5).
 - **Queries older than Pi-hole keeps in memory.** Captures are recent, so they shouldn't need it.
 - **A real network** and a very large log.
+
+## Part B
+
+Tested on 2026-12-11 with Pi-hole **FTL v6.9** and AdGuard Home **v1.0.2** and **v0.107.80**, started locally on a small virtual network of fake devices. Long-term history was made up and written straight into each server's storage.
+
+To repeat it, see the comment at the top of [`scripts/verify-api/part-b.sh`](../scripts/verify-api/part-b.sh).
+
+### Part B overall
+
+| Feature | Pi-hole | AdGuard Home |
+|---|---|---|
+| Which list blocked it | **Adjust:** names one list; ask `/api/search` for the rest | **Adjust:** names one rule, with no way to get the others |
+| Silent devices | **Go,** using `lastQuery` | **Adjust:** only "went quiet", worked out from the query log |
+| Blocked since | **Go** | **Go,** sending `offset` |
+| Networks (merging logs) | **Go:** timestamps to the microsecond | **Go:** timestamps to the nanosecond |
+
+Merging logs from two servers also needs their clocks to agree, which wasn't tested.
+
+### Question 2: which list blocked it
+
+**Pi-hole.** Each query has a `list_id`:
+
+| Blocked by | `status` | `list_id` |
+|---|---|---|
+| A blocklist | `GRAVITY` | **Negative: `-(list id + 2)`.** List 1 shows as `-3`, list 40 as `-42` |
+| An exact deny rule | `DENYLIST` | The rule's id from `/api/domains` |
+| A regex rule | `REGEX` | The rule's id from `/api/domains` |
+| Any of these, through a CNAME | `…_CNAME` | As above, and `cname` holds the domain that matched |
+
+- When three lists held a domain, only one was reported. `GET /api/search/{domain}` returned all three.
+- For a CNAME block, search for the `cname` value. Searching for the domain that was asked finds nothing.
+- The long-term database keeps `list_id`.
+- The `-(id + 2)` encoding isn't in the API documentation, so a new version could change it. The check script fails if it does.
+
+**AdGuard Home.** Each blocked entry has `rules[]` with the rule's `text` and `filter_list_id`:
+
+| `filter_list_id` | Meaning |
+|---|---|
+| `0` | Custom rules |
+| `-2` | A blocked service |
+| Anything else seen | A blocklist: match it to `filters[].id` from `/control/filtering/status` |
+
+- Only the rule that was applied is reported, even when two lists hold the domain. A custom rule was reported ahead of a list.
+- For a CNAME block, the rule is the target's, and `original_answer` shows the CNAME. `/control/filtering/check_host` doesn't follow it and says the domain isn't blocked.
+- Old entries keep the id of a list that has since been removed, so the app needs a fallback name.
+
+### Question 4: Pi-hole Teleporter
+
+Not tested, by decision: the app won't use it. From the official spec:
+
+- `GET /api/teleporter` returns a zip that includes password hashes and the 2FA secret.
+- `POST /api/teleporter` overwrites the current configuration. An `import` object can limit what's restored.
+- An app password without `webserver.api.app_sudo` gets a 403 from both.
+
+Whether an import brings over network and DHCP settings, or interrupts DNS, is unknown.
+
+### Question 7: device lists
+
+**Pi-hole**, `GET /api/network/devices`, updated about once a minute:
+
+- **It only lists devices that have asked Pi-hole something.** A device that reached the server without making a DNS request was left out, although the system's own neighbour table had it.
+- `lastQuery` moved when the device asked again. **Use it for "silent".**
+- **`lastSeen` doesn't mean the device is active.** It kept moving for several minutes for a device that had stopped sending anything.
+- A random (private) MAC address appears as an ordinary device, so a phone that changes its address will look like a new device and the old one will look silent.
+
+**AdGuard Home**, `GET /control/clients`:
+
+- `auto_clients` has `ip`, `name` and `source`, and **no last-seen time**.
+- It isn't a list of devices that use the server: one that had just made a request was missing, and one that never had was listed. The sources seen were `ARP` and `etc/hosts`.
+- "Went quiet" has to come from the query log: the newest entry for each address.
+
+### Question 8: long-term history
+
+One domain, one device, over 7 days, on a desktop PC:
+
+| Server | History stored | Time | Kept by default |
+|---|---|---|---|
+| Pi-hole | 1.5 million queries over 30 days | Under 0.1 s | 91 days |
+| AdGuard Home | 350,000 queries over 7 days | About 0.5 s | 90 days |
+
+- **Pi-hole:** add `disk=true`. Without it only the last day is searched.
+- **AdGuard Home 0.107.80 gives partial results without `offset`.** One request searched only the newest day or so of the 7, and found 10 of 70 matches. With `offset=0` it found all 70. Version 1.0.2 found all of them either way. Always send `offset`.
+
+Both are well inside the few seconds that "blocked since" needs. A Raspberry Pi with an SD card will be much slower, and that wasn't measured.
+
+### Part B not tested
+
+- **Real hardware,** and how long Pi-hole's `lastSeen` keeps moving on a real network.
+- **Devices behind another router,** which Pi-hole's developers say its device table can't see.
+- **MAC vendor names** (the test had no vendor database), **IPv6 devices**, and AdGuard Home clients learned from DHCP or reverse DNS.
+- **Allowlists** (as opposed to allow rules) in "which list".

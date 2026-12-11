@@ -1,0 +1,21 @@
+{
+  "source": "AdGuard Home v0.107.80, local test instance",
+  "request": "GET /control/clients",
+  "question": 7,
+  "response": {
+    "auto_clients": [
+      {
+        "whois_info": {},
+        "ip": "192.0.2.1",
+        "name": "",
+        "source": "ARP"
+      },
+      {
+        "whois_info": {},
+        "ip": "192.0.2.2",
+        "name": "device-1",
+        "source": "etc/hosts"
+      }
+    ]
+  }
+}

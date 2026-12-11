@@ -2,27 +2,49 @@
 import { createSocket } from 'node:dgram';
 import { Resolver } from 'node:dns/promises';
 
+/** A name in DNS wire format: each label prefixed by its length. */
+function encodeName(name) {
+  const labels = name.split('.').map((label) => Buffer.concat([Buffer.from([label.length]), Buffer.from(label)]));
+  return Buffer.concat([...labels, Buffer.from([0])]);
+}
+
+/** One answer record with class IN and a 1-second TTL. */
+function record(name, type, data) {
+  const fixed = Buffer.from([0, type, 0, 1, 0, 0, 0, 1, 0, data.length]);
+  return Buffer.concat([name, fixed, data]);
+}
+
 /**
  * A stand-in upstream resolver that answers every A query with a documentation
  * address and everything else with no records, so test lookups never leave the machine.
+ * A name listed in `cnames` is answered as an alias for another name.
  */
-export async function startFakeUpstream() {
+export async function startFakeUpstream({ cnames = {} } = {}) {
   const socket = createSocket('udp4');
   socket.on('message', (query, sender) => {
     // The question ends after its name (a zero byte), type and class.
     let end = 12;
-    while (query[end] !== 0) end += query[end] + 1;
+    const labels = [];
+    while (query[end] !== 0) {
+      labels.push(query.subarray(end + 1, end + 1 + query[end]).toString());
+      end += query[end] + 1;
+    }
     const question = query.subarray(12, end + 5);
     const isA = query.readUInt16BE(end + 1) === 1;
+    const target = cnames[labels.join('.').toLowerCase()];
+
+    const asked = Buffer.from([0xc0, 0x0c]); // points back at the name in the question
+    const address = Buffer.from([192, 0, 2, 53]);
+    const answers = [];
+    if (target) answers.push(record(asked, 5, encodeName(target)));
+    if (isA) answers.push(record(target ? encodeName(target) : asked, 1, address));
 
     const header = Buffer.alloc(12);
     query.copy(header, 0, 0, 2);
     header.writeUInt16BE(0x8180, 2);
     header.writeUInt16BE(1, 4);
-    header.writeUInt16BE(isA ? 1 : 0, 6);
-    // name pointer, type A, class IN, TTL 1, 4 bytes: 192.0.2.53
-    const answer = Buffer.from([0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 0, 1, 0, 4, 192, 0, 2, 53]);
-    socket.send(Buffer.concat(isA ? [header, question, answer] : [header, question]), sender.port, sender.address);
+    header.writeUInt16BE(answers.length, 6);
+    socket.send(Buffer.concat([header, question, ...answers]), sender.port, sender.address);
   });
   await new Promise((resolve) => socket.bind(0, '127.0.0.1', resolve));
   return { port: socket.address().port, close: () => socket.close() };
