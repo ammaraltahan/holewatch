@@ -5,7 +5,7 @@ What real servers actually do, for the API behaviour HoleWatch plans to rely on.
 - **Part A:** filtering the query log (question 1), tagging rules (3), allowing a domain for one device (5) and whether the server keeps per-device data (6).
 - **[Part B](#part-b):** which list blocked a query (2), Pi-hole's Teleporter (4), device lists (7) and long-term history (8).
 
-**Status:** Part A signed off by the project owner on 2026-12-11, based on local tests of both servers. Part B tested on 2026-12-11, **not signed off yet**. What wasn't tested is listed in each part.
+**Status:** Parts A and B signed off by the project owner on 2026-12-11, based on local tests of both servers. What wasn't tested is listed in each part.
 
 ## Part A overall
 
