@@ -69,6 +69,13 @@ export interface QueryDto {
   /** Reply time in seconds, or null while pending. */
   reply: { type: string | null; time: number | null };
   upstream: string | null;
+  /**
+   * What blocked it, or null. A blocklist is `-(list id + 2)`, so list 1 is -3;
+   * a deny rule is its own id. Only one is named, even if several match.
+   */
+  list_id: number | null;
+  /** For a CNAME block, the domain that actually matched. */
+  cname: string | null;
 }
 
 export interface QueriesDto {
@@ -106,4 +113,30 @@ export interface DomainDto {
 
 export interface DomainsDto {
   domains: DomainDto[];
+}
+
+/**
+ * `GET /api/search/{domain}`: every rule and blocklist matching a domain. For a
+ * CNAME block, search for the query's `cname`.
+ */
+export interface SearchDto {
+  search: {
+    domains: DomainDto[];
+    gravity: Array<{ domain: string; type: 'allow' | 'block'; id: number; address: string; comment: string | null }>;
+  };
+}
+
+/** `GET /api/network/devices`: devices that have asked this Pi-hole something. */
+export interface NetworkDevicesDto {
+  devices: Array<{
+    id: number;
+    hwaddr: string;
+    /** Unix seconds. */
+    firstSeen: number;
+    /** Unix seconds of the last DNS request. Use this to tell whether a device is silent. */
+    lastQuery: number;
+    numQueries: number;
+    /** `lastSeen` keeps moving after a device stops asking, so it doesn't mean it's active. */
+    ips: Array<{ ip: string; name: string | null; lastSeen: number }>;
+  }>;
 }

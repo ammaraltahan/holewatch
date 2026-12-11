@@ -14,8 +14,9 @@
  * sent to any real server. Changes you make in the app (pausing blocking,
  * adding rules) last until the server stops. Don't expose it to the internet.
  *
- * Query log filtering, paging, rule conflicts and privacy settings behave as the
- * real servers did in docs/API-VERIFICATION.md.
+ * Query log filtering, paging, rule conflicts, privacy settings, which list
+ * blocked a query, device lists and long history behave as the real servers did
+ * in docs/API-VERIFICATION.md. The "old-tablet" stopped asking three days ago.
  */
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
@@ -57,7 +58,31 @@ const BLOCKED_DOMAINS = [
   { domain: 'smart-tv-ads.example.com', weight: 9 },
   { domain: 'beacon.example-adnetwork.io', weight: 7 },
   { domain: 'crash-reports.example-app.com', weight: 5 },
+  { domain: 'links.example-news.com', weight: 4 },
 ];
+
+/** On the network, but hasn't made a DNS request for three days. */
+const SILENT_CLIENT = { ip: '192.168.1.80', name: 'old-tablet' };
+const SILENT_SINCE_MS = 3 * 24 * 3_600_000;
+const DAY_MS = 24 * 3_600_000;
+
+const LISTS = [
+  { id: 1, name: 'Demo ad and tracker list', url: 'https://example.com/ads.txt', rules: 112_457 },
+  { id: 2, name: 'Demo malware list', url: 'https://example.com/malware.txt', rules: 38_902 },
+];
+/** Which blocklists hold each blocked domain; the first is the one reported. */
+const LISTED_ON = {
+  'ads.example-tracker.com': [1, 2],
+  'metrics.example-analytics.net': [1],
+  'pixel.example-social.com': [1],
+  'smart-tv-ads.example.com': [1],
+  'beacon.example-adnetwork.io': [2],
+  'crash-reports.example-app.com': [2],
+};
+/** Blocked by a deny rule instead: Pi-hole's rule 2, AdGuard Home's custom rule. */
+const DENIED_BY_RULE = 'telemetry.example-vendor.com';
+/** Blocked because it's an alias (CNAME) for a listed domain. */
+const ALIASES = { 'links.example-news.com': 'ads.example-tracker.com' };
 
 const TYPES = ['A', 'A', 'A', 'AAAA', 'AAAA', 'HTTPS', 'PTR'];
 const UPSTREAM = 'dns.example-resolver.net#853';
@@ -88,19 +113,52 @@ function pick(list, rand) {
 
 // ---- shared traffic model ---------------------------------------------------
 
+function blockedStatus(domain) {
+  if (domain === DENIED_BY_RULE) return 'REGEX';
+  return ALIASES[domain] ? 'GRAVITY_CNAME' : 'GRAVITY';
+}
+
+/**
+ * The week before the last 24 hours, thinly: one query every ten minutes. It
+ * includes the silent device up to when it stopped. These queries don't count
+ * towards the statistics, which cover the last day.
+ */
+function olderQueries(now) {
+  const rand = seeded(7);
+  const queries = [];
+  for (let at = now - 8 * DAY_MS; at < now - DAY_MS; at += 600_000) {
+    const silent = at <= now - SILENT_SINCE_MS && rand() < 0.2;
+    const blocked = rand() < 0.3;
+    const { domain } = pick(blocked ? BLOCKED_DOMAINS : ALLOWED_DOMAINS, rand);
+    queries.push({
+      id: queries.length + 1,
+      at,
+      type: 'A',
+      domain,
+      status: blocked ? blockedStatus(domain) : 'FORWARDED',
+      client: silent ? SILENT_CLIENT : pick(CLIENTS, rand),
+      replyMs: blocked ? 0.2 : 20,
+      cached: false,
+      blocked,
+    });
+  }
+  return queries;
+}
+
 /**
  * Query traffic, generated on a schedule and shared by both fake servers, so
  * the numbers on each of them agree and the query log keeps moving.
  */
 function createTraffic() {
   const rand = seeded(42);
-  const queries = []; // newest last
+  const now = Date.now();
+  const queries = olderQueries(now); // newest last
   const topBlocked = new Map();
   const topAllowed = new Map();
   const topClients = new Map();
   const bucketMs = 10 * 60 * 1000;
   const buckets = new Map(); // bucket start (ms) -> { total, blocked, cached }
-  let nextId = 1;
+  let nextId = queries.length + 1;
   const counts = { total: 0, blocked: 0, cached: 0 };
 
   function bump(map, key, by = 1) {
@@ -112,7 +170,7 @@ function createTraffic() {
     const isBlocked = rand() < 0.19;
     const domainItem = isBlocked ? pick(BLOCKED_DOMAINS, rand) : pick(ALLOWED_DOMAINS, rand);
     const isCached = !isBlocked && rand() < 0.58;
-    const status = isBlocked ? (rand() < 0.85 ? 'GRAVITY' : 'REGEX') : isCached ? 'CACHE' : 'FORWARDED';
+    const status = isBlocked ? blockedStatus(domainItem.domain) : isCached ? 'CACHE' : 'FORWARDED';
     const replyMs = isBlocked ? 0.1 + rand() * 0.4 : isCached ? 0.2 + rand() * 0.8 : 8 + rand() * 40;
     queries.push({
       id: nextId++,
@@ -141,8 +199,7 @@ function createTraffic() {
   }
 
   // Back-fill the last 24 hours with a daily rhythm: quiet at night, busy in the evening.
-  const now = Date.now();
-  const start = now - 24 * 3_600_000;
+  const start = now - DAY_MS;
   for (let t = start; t < now; t += 800) {
     const hour = new Date(t).getHours();
     const busy = 0.25 + 0.75 * Math.max(0, Math.sin(((hour - 6) / 24) * Math.PI * 2 - 0.4) * 0.5 + 0.5);
@@ -191,22 +248,80 @@ function wildcard(pattern) {
   return new RegExp(`^${escaped.join('.*')}$`);
 }
 
+/** Pi-hole reports a blocklist as -(list id + 2), and a deny rule by its own id. */
+function piholeListId(q) {
+  if (!q.blocked) return null;
+  if (q.status === 'REGEX') return 2;
+  return -(LISTED_ON[ALIASES[q.domain] ?? q.domain][0] + 2);
+}
+
 /**
- * `GET /api/queries`: filtered by `client_ip`, `from` and `until` (Unix seconds),
- * newest first, paged with `length` and `start`. Passing back the `cursor` keeps
- * newer queries from shifting the pages. Other parameters, `client` among them,
- * are ignored.
+ * `GET /api/search/{domain}`: every rule and blocklist that matches. It doesn't
+ * follow CNAMEs, so an alias finds nothing.
+ */
+function piholeSearch(domain, rules) {
+  const matching = rules.filter((rule) =>
+    rule.kind === 'regex' ? new RegExp(rule.domain, 'i').test(domain) : rule.domain === domain
+  );
+  const gravity = (LISTED_ON[domain] ?? []).map((id) => {
+    const list = LISTS.find((l) => l.id === id);
+    return { domain, type: 'block', id, address: list.url, comment: list.name, enabled: true, groups: [0] };
+  });
+  const regex = matching.filter((rule) => rule.kind === 'regex').length;
+  return {
+    search: {
+      domains: matching,
+      gravity,
+      results: {
+        domains: { exact: matching.length - regex, regex },
+        gravity: { allow: 0, block: gravity.length },
+        total: matching.length + gravity.length,
+      },
+    },
+  };
+}
+
+/**
+ * `GET /api/network/devices`: every device that has asked something. `lastSeen`
+ * keeps moving while a device is on the network, even if it has stopped asking;
+ * only `lastQuery` shows that.
+ */
+function piholeDevices(queries) {
+  const now = Math.floor(Date.now() / 1000);
+  return [...CLIENTS, SILENT_CLIENT].map((client, index) => {
+    const own = queries.filter((q) => q.client.ip === client.ip);
+    return {
+      id: index + 1,
+      // Locally administered addresses, like a phone's private MAC.
+      hwaddr: `02:00:00:00:00:${String(index + 1).padStart(2, '0')}`,
+      interface: 'eth0',
+      firstSeen: Math.floor((own[0]?.at ?? 0) / 1000),
+      lastQuery: Math.floor((own.at(-1)?.at ?? 0) / 1000),
+      numQueries: own.length,
+      macVendor: '',
+      ips: [{ ip: client.ip, name: client.name, lastSeen: now - (now % 60), nameUpdated: now }],
+    };
+  });
+}
+
+/**
+ * `GET /api/queries`: filtered by `client_ip`, `domain`, `from` and `until` (Unix
+ * seconds), newest first, paged with `length` and `start`. Passing back the
+ * `cursor` keeps newer queries from shifting the pages. Only the last day is
+ * searched unless `disk=true`. Other parameters, `client` among them, are ignored.
  */
 function piholeQueries(queries, params) {
   const clientIp = params.get('client_ip');
   const matcher = clientIp ? wildcard(clientIp) : null;
-  const from = Number(params.get('from') ?? 0);
+  const domain = params.get('domain');
+  const lastDay = params.get('disk') === 'true' ? 0 : (Date.now() - DAY_MS) / 1000;
+  const from = Math.max(Number(params.get('from') ?? 0), lastDay);
   const until = Number(params.get('until') ?? Infinity);
   const newest = queries.at(-1)?.id ?? 0;
   const cursor = Number(params.get('cursor') ?? newest);
   const matches = queries
     .filter((q) => q.id <= cursor && q.at / 1000 >= from && q.at / 1000 <= until)
-    .filter((q) => !matcher || matcher.test(q.client.ip))
+    .filter((q) => (!matcher || matcher.test(q.client.ip)) && (!domain || q.domain === domain))
     .reverse();
   const start = Number(params.get('start') ?? 0);
   const length = Number(params.get('length') ?? 100);
@@ -220,6 +335,8 @@ function piholeQueries(queries, params) {
       client: { ip: q.client.ip, name: q.client.name },
       reply: { type: 'IP', time: q.replyMs / 1000 },
       upstream: q.status === 'FORWARDED' ? UPSTREAM : null,
+      list_id: piholeListId(q),
+      cname: ALIASES[q.domain] ?? null,
     })),
     cursor: newest,
     recordsTotal: queries.length,
@@ -303,6 +420,9 @@ function createPihole(traffic) {
       }];
     }
     if (path === '/api/queries' && method === 'GET') return [200, piholeQueries(traffic.queries, url.searchParams)];
+    const search = path.match(/^\/api\/search\/(.+)$/);
+    if (search && method === 'GET') return [200, piholeSearch(decodeURIComponent(search[1]), domains)];
+    if (path === '/api/network/devices' && method === 'GET') return [200, { devices: piholeDevices(traffic.queries) }];
     if (path === '/api/config/misc/privacylevel' && method === 'GET') {
       return [200, { config: { misc: { privacylevel: 0 } } }];
     }
@@ -358,7 +478,27 @@ function createPihole(traffic) {
 
 // ---- AdGuard Home -------------------------------------------------------------
 
-const ADGUARD_REASONS = { GRAVITY: 'FilteredBlackList', REGEX: 'FilteredBlackList', CACHE: 'NotFilteredNotFound', FORWARDED: 'NotFilteredNotFound' };
+const ADGUARD_REASONS = {
+  GRAVITY: 'FilteredBlackList',
+  GRAVITY_CNAME: 'FilteredBlackList',
+  REGEX: 'FilteredBlackList',
+  CACHE: 'NotFilteredNotFound',
+  FORWARDED: 'NotFilteredNotFound',
+};
+
+/** AdGuard Home names the one rule it applied. List 0 is the custom rules. */
+function adguardRules(q) {
+  if (!q.blocked) return [];
+  const listed = ALIASES[q.domain] ?? q.domain;
+  const id = q.status === 'REGEX' ? 0 : LISTED_ON[listed][0];
+  return [{ filter_list_id: id, text: `||${listed}^` }];
+}
+
+/**
+ * `GET /control/clients`, the part found automatically. There's no last-seen
+ * time: "went quiet" has to come from the query log.
+ */
+const ADGUARD_CLIENTS = [...CLIENTS, SILENT_CLIENT].map(({ ip, name }) => ({ ip, name, source: 'ARP', whois_info: {} }));
 
 /**
  * `GET /control/querylog`: newest first. `search` matches part of a domain or
@@ -388,6 +528,8 @@ function adguardQueries(queries, params) {
       status: 'NOERROR',
       upstream: q.status === 'FORWARDED' ? `https://${UPSTREAM.split('#')[0]}/dns-query` : '',
       cached: q.cached,
+      rules: adguardRules(q),
+      ...(ALIASES[q.domain] ? { original_answer: [{ type: 'CNAME', value: `${ALIASES[q.domain]}.`, ttl: 60 }] } : {}),
     }));
   return { oldest: data.at(-1)?.time ?? '', data };
 }
@@ -454,6 +596,7 @@ function createAdguard(traffic) {
       }];
     }
     if (path === '/control/querylog' && method === 'GET') return [200, adguardQueries(traffic.queries, url.searchParams)];
+    if (path === '/control/clients' && method === 'GET') return [200, { auto_clients: ADGUARD_CLIENTS }];
     if (path === '/control/querylog/config' && method === 'GET') {
       return [200, { enabled: true, anonymize_client_ip: false, interval: 90 * 24 * 3_600_000, ignored: [], ignored_enabled: false }];
     }
@@ -463,10 +606,7 @@ function createAdguard(traffic) {
         interval: 24,
         user_rules: userRules.length ? userRules : null,
         whitelist_filters: [],
-        filters: [
-          { id: 1, name: 'Demo ad and tracker list', url: 'https://example.com/ads.txt', enabled: true, rules_count: 112_457 },
-          { id: 2, name: 'Demo malware list', url: 'https://example.com/malware.txt', enabled: true, rules_count: 38_902 },
-        ],
+        filters: LISTS.map(({ rules, ...list }) => ({ ...list, enabled: true, rules_count: rules })),
       }];
     }
     if (path === '/control/filtering/set_rules' && method === 'POST') {
