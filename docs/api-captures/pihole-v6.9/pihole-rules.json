@@ -1,0 +1,24 @@
+{
+  "source": "Pi-hole FTL v6.9, local test instance",
+  "request": "GET /api/domains",
+  "question": 3,
+  "response": {
+    "domains": [
+      {
+        "domain": "allowed.holewatch.example",
+        "unicode": "allowed.holewatch.example",
+        "type": "allow",
+        "kind": "exact",
+        "comment": "holewatch-temp:ab12cd34:1760000000",
+        "groups": [
+          0
+        ],
+        "enabled": true,
+        "id": 8,
+        "date_added": 1796879604,
+        "date_modified": 1796879604
+      }
+    ],
+    "took": 0.00024437904357910156
+  }
+}
