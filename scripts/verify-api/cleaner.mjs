@@ -25,6 +25,8 @@ const FORMATTED_KEYS = {
   time: /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/,
   oldest: /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d))?$/,
   elapsedMs: /^\d+(\.\d+)?$/,
+  // Where AdGuard Home learned about a client.
+  source: /^(ARP|DHCP|rDNS|WHOIS|etc\/hosts)$/,
 };
 
 const MAC = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i;

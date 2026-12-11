@@ -1,0 +1,152 @@
+{
+  "source": "Pi-hole FTL v6.9, local test instance",
+  "request": "GET /api/network/devices",
+  "question": 7,
+  "response": {
+    "devices": [
+      {
+        "id": 2,
+        "hwaddr": "00:00:5e:00:53:01",
+        "interface": "text-1",
+        "firstSeen": 1796968859,
+        "lastQuery": 1796968866,
+        "numQueries": 2,
+        "macVendor": "",
+        "ips": [
+          {
+            "ip": "192.0.2.1",
+            "name": null,
+            "lastSeen": 1796968920,
+            "nameUpdated": 0
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "hwaddr": "00:00:5e:00:53:02",
+        "interface": "text-2",
+        "firstSeen": 1796968859,
+        "lastQuery": 1796968860,
+        "numQueries": 5,
+        "macVendor": "text-3",
+        "ips": [
+          {
+            "ip": "192.0.2.2",
+            "name": "device-1",
+            "lastSeen": 1796968920,
+            "nameUpdated": 1796968920
+          },
+          {
+            "ip": "2001:db8::1",
+            "name": null,
+            "lastSeen": 1796968920,
+            "nameUpdated": 0
+          },
+          {
+            "ip": "192.0.2.3",
+            "name": null,
+            "lastSeen": 1796968920,
+            "nameUpdated": 0
+          }
+        ]
+      },
+      {
+        "id": 1,
+        "hwaddr": "00:00:5e:00:53:03",
+        "interface": "text-1",
+        "firstSeen": 1796968859,
+        "lastQuery": 1796968859,
+        "numQueries": 1,
+        "macVendor": "",
+        "ips": [
+          {
+            "ip": "192.0.2.4",
+            "name": null,
+            "lastSeen": 1796968920,
+            "nameUpdated": 0
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "hwaddr": "00:00:5e:00:53:04",
+        "interface": "text-4",
+        "firstSeen": 1796968860,
+        "lastQuery": 0,
+        "numQueries": 0,
+        "macVendor": "",
+        "ips": [
+          {
+            "ip": "192.0.2.5",
+            "name": null,
+            "lastSeen": 1796968920,
+            "nameUpdated": 0
+          },
+          {
+            "ip": "2001:db8::2",
+            "name": null,
+            "lastSeen": 1796968920,
+            "nameUpdated": 0
+          },
+          {
+            "ip": "2001:db8::3",
+            "name": null,
+            "lastSeen": 1796968920,
+            "nameUpdated": 0
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "hwaddr": "00:00:5e:00:53:05",
+        "interface": "text-5",
+        "firstSeen": 1796968860,
+        "lastQuery": 0,
+        "numQueries": 0,
+        "macVendor": "",
+        "ips": [
+          {
+            "ip": "2001:db8::4",
+            "name": null,
+            "lastSeen": 1796968920,
+            "nameUpdated": 0
+          }
+        ]
+      },
+      {
+        "id": 7,
+        "hwaddr": "00:00:5e:00:53:06",
+        "interface": "text-6",
+        "firstSeen": 1796968860,
+        "lastQuery": 0,
+        "numQueries": 0,
+        "macVendor": "",
+        "ips": [
+          {
+            "ip": "2001:db8::5",
+            "name": null,
+            "lastSeen": 1796968920,
+            "nameUpdated": 0
+          }
+        ]
+      },
+      {
+        "id": 8,
+        "hwaddr": "00:00:5e:00:53:07",
+        "interface": "text-7",
+        "firstSeen": 1796968860,
+        "lastQuery": 0,
+        "numQueries": 0,
+        "macVendor": "",
+        "ips": [
+          {
+            "ip": "2001:db8::6",
+            "name": null,
+            "lastSeen": 1796968920,
+            "nameUpdated": 0
+          }
+        ]
+      }
+    ]
+  }
+}

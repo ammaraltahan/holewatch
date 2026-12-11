@@ -1,0 +1,84 @@
+{
+  "source": "Pi-hole FTL v6.9, local test instance",
+  "request": "GET /api/search/{domain}",
+  "question": 2,
+  "response": {
+    "search": {
+      "domains": [],
+      "gravity": [
+        {
+          "domain": "several.holewatch.example",
+          "type": "block",
+          "address": "text-9",
+          "comment": null,
+          "enabled": true,
+          "id": 3,
+          "date_added": 1796968858,
+          "date_modified": 1796968858,
+          "date_updated": 0,
+          "number": 0,
+          "invalid_domains": 0,
+          "abp_entries": 0,
+          "status": 0,
+          "groups": [
+            0
+          ]
+        },
+        {
+          "domain": "several.holewatch.example",
+          "type": "block",
+          "address": "text-10",
+          "comment": null,
+          "enabled": true,
+          "id": 5,
+          "date_added": 1796968858,
+          "date_modified": 1796968858,
+          "date_updated": 0,
+          "number": 0,
+          "invalid_domains": 0,
+          "abp_entries": 0,
+          "status": 0,
+          "groups": [
+            0
+          ]
+        },
+        {
+          "domain": "several.holewatch.example",
+          "type": "block",
+          "address": "text-11",
+          "comment": null,
+          "enabled": true,
+          "id": 7,
+          "date_added": 1796968858,
+          "date_modified": 1796968858,
+          "date_updated": 0,
+          "number": 0,
+          "invalid_domains": 0,
+          "abp_entries": 0,
+          "status": 0,
+          "groups": [
+            0
+          ]
+        }
+      ],
+      "results": {
+        "domains": {
+          "exact": 0,
+          "regex": 0
+        },
+        "gravity": {
+          "allow": 0,
+          "block": 3
+        },
+        "total": 3
+      },
+      "parameters": {
+        "N": 20,
+        "partial": false,
+        "domain": "several.holewatch.example",
+        "debug": false
+      }
+    },
+    "took": 0.0016803741455078125
+  }
+}

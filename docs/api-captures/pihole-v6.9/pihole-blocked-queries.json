@@ -1,0 +1,170 @@
+{
+  "source": "Pi-hole FTL v6.9, local test instance",
+  "request": "GET /api/queries?client_ip=…",
+  "question": 2,
+  "response": {
+    "queries": [
+      {
+        "id": 8,
+        "time": 1796968924.704238,
+        "type": "A",
+        "status": "GRAVITY",
+        "dnssec": "UNKNOWN",
+        "domain": "single.holewatch.example",
+        "upstream": null,
+        "reply": {
+          "type": "IP",
+          "time": 0.00021004676818847656
+        },
+        "client": {
+          "ip": "192.0.2.1",
+          "name": null
+        },
+        "list_id": -3,
+        "ede": {
+          "code": -1,
+          "text": null
+        },
+        "cname": null
+      },
+      {
+        "id": 9,
+        "time": 1796968924.836178,
+        "type": "A",
+        "status": "GRAVITY",
+        "dnssec": "UNKNOWN",
+        "domain": "several.holewatch.example",
+        "upstream": null,
+        "reply": {
+          "type": "IP",
+          "time": 0.0003414154052734375
+        },
+        "client": {
+          "ip": "192.0.2.1",
+          "name": null
+        },
+        "list_id": -5,
+        "ede": {
+          "code": -1,
+          "text": null
+        },
+        "cname": null
+      },
+      {
+        "id": 10,
+        "time": 1796968924.9737165,
+        "type": "A",
+        "status": "GRAVITY",
+        "dnssec": "UNKNOWN",
+        "domain": "forty.holewatch.example",
+        "upstream": null,
+        "reply": {
+          "type": "IP",
+          "time": 0.0001888275146484375
+        },
+        "client": {
+          "ip": "192.0.2.1",
+          "name": null
+        },
+        "list_id": -42,
+        "ede": {
+          "code": -1,
+          "text": null
+        },
+        "cname": null
+      },
+      {
+        "id": 11,
+        "time": 1796968925.0955586,
+        "type": "A",
+        "status": "GRAVITY_CNAME",
+        "dnssec": "UNKNOWN",
+        "domain": "alias.holewatch.example",
+        "upstream": "text-8",
+        "reply": {
+          "type": "CNAME",
+          "time": 0.0014138221740722656
+        },
+        "client": {
+          "ip": "192.0.2.1",
+          "name": null
+        },
+        "list_id": -9,
+        "ede": {
+          "code": -1,
+          "text": null
+        },
+        "cname": "target.holewatch.example"
+      },
+      {
+        "id": 12,
+        "time": 1796968925.2006228,
+        "type": "A",
+        "status": "DENYLIST",
+        "dnssec": "UNKNOWN",
+        "domain": "denied.holewatch.example",
+        "upstream": null,
+        "reply": {
+          "type": "IP",
+          "time": 0.00022530555725097656
+        },
+        "client": {
+          "ip": "192.0.2.1",
+          "name": null
+        },
+        "list_id": 1,
+        "ede": {
+          "code": -1,
+          "text": null
+        },
+        "cname": null
+      },
+      {
+        "id": 13,
+        "time": 1796968925.3462522,
+        "type": "A",
+        "status": "REGEX",
+        "dnssec": "UNKNOWN",
+        "domain": "by.regex.holewatch.example",
+        "upstream": null,
+        "reply": {
+          "type": "IP",
+          "time": 0.00010633468627929688
+        },
+        "client": {
+          "ip": "192.0.2.1",
+          "name": null
+        },
+        "list_id": 2,
+        "ede": {
+          "code": -1,
+          "text": null
+        },
+        "cname": null
+      },
+      {
+        "id": 14,
+        "time": 1796968925.46254,
+        "type": "A",
+        "status": "FORWARDED",
+        "dnssec": "UNKNOWN",
+        "domain": "allowed-by-nothing.holewatch.example",
+        "upstream": "text-8",
+        "reply": {
+          "type": "IP",
+          "time": 0.001058816909790039
+        },
+        "client": {
+          "ip": "192.0.2.1",
+          "name": null
+        },
+        "list_id": null,
+        "ede": {
+          "code": -1,
+          "text": null
+        },
+        "cname": null
+      }
+    ]
+  }
+}
