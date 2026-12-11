@@ -69,6 +69,15 @@ export interface QueryLogDto {
   oldest: string;
 }
 
+/** `GET /control/querylog/config`. */
+export interface QueryLogConfigDto {
+  enabled: boolean;
+  /** When true, client addresses are cut short, so devices can't be told apart. */
+  anonymize_client_ip: boolean;
+  /** How long entries are kept, in milliseconds. */
+  interval: number;
+}
+
 export interface FilterDto {
   id: number;
   name: string;
@@ -82,6 +91,6 @@ export interface FilterStatusDto {
   interval: number;
   filters: FilterDto[];
   whitelist_filters: FilterDto[];
-  /** Custom rules, one AdGuard filtering rule per line. */
-  user_rules: string[];
+  /** Custom rules, one AdGuard filtering rule per line. Null when there are none. */
+  user_rules: string[] | null;
 }

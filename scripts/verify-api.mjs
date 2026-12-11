@@ -68,6 +68,7 @@ const PIHOLE_CHECKS = [
     path: '/api/domains',
     fields: ['domains[].domain', 'domains[].type', 'domains[].kind', 'domains[].comment', 'domains[].enabled'],
   },
+  { id: 'privacy', question: 6, path: '/api/config/misc/privacylevel', fields: ['config.misc.privacylevel'] },
 ];
 
 const ADGUARD_CHECKS = [
@@ -78,7 +79,13 @@ const ADGUARD_CHECKS = [
     path: '/control/querylog?limit=20',
     fields: ['data[].time', 'data[].question.name', 'data[].question.type', 'data[].client', 'data[].reason'],
   },
-  { id: 'rules', question: 3, path: '/control/filtering/status', fields: ['user_rules[]'] },
+  { id: 'rules', question: 3, path: '/control/filtering/status', fields: ['user_rules'] }, // null when there are no rules
+  {
+    id: 'query-log-settings',
+    question: 6,
+    path: '/control/querylog/config',
+    fields: ['enabled', 'anonymize_client_ip', 'interval'],
+  },
 ];
 
 /** Signs in to Pi-hole. Returns the headers to send and a way to sign out again. */
