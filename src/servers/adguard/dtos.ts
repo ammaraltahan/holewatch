@@ -62,6 +62,10 @@ export interface QueryLogItemDto {
   upstream: string;
   cached: boolean;
   service_name?: string;
+  /** The rule that was applied, if any. List 0 is the custom rules; -2 a blocked service. */
+  rules: Array<{ filter_list_id: number; text: string }>;
+  /** What the upstream answered, kept when a CNAME in it caused the block. */
+  original_answer?: Array<{ type: string; value: string }>;
 }
 
 export interface QueryLogDto {
@@ -93,4 +97,9 @@ export interface FilterStatusDto {
   whitelist_filters: FilterDto[];
   /** Custom rules, one AdGuard filtering rule per line. Null when there are none. */
   user_rules: string[] | null;
+}
+
+/** `GET /control/clients`. There's no last-seen time; the query log has that. */
+export interface ClientsDto {
+  auto_clients: Array<{ ip: string; name: string; source: string }>;
 }

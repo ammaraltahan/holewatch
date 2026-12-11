@@ -111,3 +111,62 @@ test('AdGuard Home reports no custom rules as null', async () => {
   assert.equal((await adguard('/control/filtering/status')).data.user_rules, null);
   await adguard('/control/filtering/set_rules', 'POST', { rules: before });
 });
+
+const piholeLog = async (query) => (await pihole(`/api/queries?${query}`)).data.queries;
+const ALIAS = 'links.example-news.com';
+const TWO_LISTS = 'ads.example-tracker.com';
+
+test('Pi-hole names one list for a blocked query, and search names them all', async () => {
+  const [blocked] = await piholeLog(`domain=${TWO_LISTS}&length=1`);
+  assert.equal(blocked.list_id, -3); // list 1, as -(id + 2)
+  const [denied] = await piholeLog('domain=telemetry.example-vendor.com&length=1');
+  assert.equal(denied.status, 'REGEX');
+
+  const { search } = (await pihole(`/api/search/${TWO_LISTS}`)).data;
+  assert.deepEqual(search.gravity.map((list) => list.id), [1, 2]);
+  const rules = (await pihole('/api/search/telemetry.example-vendor.com')).data.search.domains;
+  assert.deepEqual(rules.map((rule) => rule.id), [denied.list_id]);
+});
+
+test('a CNAME block names the domain that matched, and searching the alias finds nothing', async () => {
+  const [query] = await piholeLog(`domain=${ALIAS}&disk=true&length=1`);
+  assert.equal(query.status, 'GRAVITY_CNAME');
+  assert.equal(query.cname, TWO_LISTS);
+  assert.equal((await pihole(`/api/search/${ALIAS}`)).data.search.results.total, 0);
+
+  const [entry] = (await adguard(`/control/querylog?search=%22${ALIAS}%22&limit=1`)).data.data;
+  assert.deepEqual(entry.rules, [{ filter_list_id: 1, text: `||${TWO_LISTS}^` }]);
+  assert.equal(entry.original_answer[0].type, 'CNAME');
+});
+
+test('AdGuard Home names the one rule it applied', async () => {
+  const rule = async (domain) =>
+    (await adguard(`/control/querylog?search=%22${domain}%22&limit=1`)).data.data[0].rules;
+  assert.deepEqual((await rule(TWO_LISTS)).map((r) => r.filter_list_id), [1]);
+  assert.deepEqual((await rule('telemetry.example-vendor.com')).map((r) => r.filter_list_id), [0]);
+  assert.deepEqual(await rule('github.com'), []);
+});
+
+test('only lastQuery shows that a device has gone silent', async () => {
+  const { devices } = (await pihole('/api/network/devices')).data;
+  const silent = devices.find((d) => d.ips[0].name === 'old-tablet');
+  const now = Date.now() / 1000;
+  assert.ok(now - silent.lastQuery > 2.9 * 86_400);
+  assert.ok(now - silent.ips[0].lastSeen < 120);
+
+  const { auto_clients: clients } = (await adguard('/control/clients')).data;
+  const tablet = clients.find((c) => c.name === 'old-tablet');
+  assert.ok(tablet && !('lastSeen' in tablet));
+  const [last] = (await adguard(`/control/querylog?search=%22${tablet.ip}%22&limit=1`)).data.data;
+  assert.ok(now - Date.parse(last.time) / 1000 > 2.9 * 86_400);
+});
+
+test('Pi-hole only searches past the last day with disk=true', async () => {
+  const weekAgo = Date.now() / 1000 - 7 * 86_400;
+  const dayAgo = Date.now() / 1000 - 86_400;
+  const query = `client_ip=${PHONE}&from=${weekAgo}&length=-1`;
+  const recent = await piholeLog(query);
+  const all = await piholeLog(`${query}&disk=true`);
+  assert.ok(recent.every((q) => q.time >= dayAgo - 60));
+  assert.ok(all.some((q) => q.time < dayAgo - 86_400));
+});
