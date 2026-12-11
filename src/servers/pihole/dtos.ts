@@ -73,6 +73,15 @@ export interface QueryDto {
 
 export interface QueriesDto {
   queries: QueryDto[];
+  /** Send back with `start` so newer queries don't shift the pages. */
+  cursor: number;
+  /** How many queries match the filters, across all pages. */
+  recordsFiltered: number;
+}
+
+/** `GET /api/config/misc/privacylevel`. Only level 0 shows both domains and clients. */
+export interface PrivacyLevelDto {
+  config: { misc: { privacylevel: number } };
 }
 
 export type BlockingStatusDto = 'enabled' | 'disabled' | 'failed' | 'unknown';
@@ -88,6 +97,8 @@ export interface DomainDto {
   type: 'allow' | 'deny';
   kind: 'exact' | 'regex';
   comment: string | null;
+  /** Ids of the groups the rule applies to; 0 is the default group. */
+  groups: number[];
   enabled: boolean;
   /** Unix time in seconds. */
   date_added: number;

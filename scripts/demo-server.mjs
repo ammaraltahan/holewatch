@@ -13,6 +13,9 @@
  * under /control. Everything is generated in memory; nothing is read from or
  * sent to any real server. Changes you make in the app (pausing blocking,
  * adding rules) last until the server stops. Don't expose it to the internet.
+ *
+ * Query log filtering, paging, rule conflicts and privacy settings behave as the
+ * real servers did in docs/API-VERIFICATION.md.
  */
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
@@ -58,6 +61,8 @@ const BLOCKED_DOMAINS = [
 
 const TYPES = ['A', 'A', 'A', 'AAAA', 'AAAA', 'HTTPS', 'PTR'];
 const UPSTREAM = 'dns.example-resolver.net#853';
+/** Enough for the last 24 hours, so there's history to filter by time. */
+const MAX_QUERIES = 50_000;
 
 // Small seeded random generator, so every start looks the same.
 function seeded(seed) {
@@ -120,7 +125,7 @@ function createTraffic() {
       cached: isCached,
       blocked: isBlocked,
     });
-    if (queries.length > 600) queries.shift();
+    if (queries.length > MAX_QUERIES) queries.shift();
 
     counts.total += 1;
     if (isBlocked) counts.blocked += 1;
@@ -180,13 +185,56 @@ function history(traffic, bucketCount) {
 
 // ---- Pi-hole v6 ---------------------------------------------------------------
 
+/** `client_ip` matches exactly, except that `*` is a wildcard. */
+function wildcard(pattern) {
+  const escaped = pattern.split('*').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp(`^${escaped.join('.*')}$`);
+}
+
+/**
+ * `GET /api/queries`: filtered by `client_ip`, `from` and `until` (Unix seconds),
+ * newest first, paged with `length` and `start`. Passing back the `cursor` keeps
+ * newer queries from shifting the pages. Other parameters, `client` among them,
+ * are ignored.
+ */
+function piholeQueries(queries, params) {
+  const clientIp = params.get('client_ip');
+  const matcher = clientIp ? wildcard(clientIp) : null;
+  const from = Number(params.get('from') ?? 0);
+  const until = Number(params.get('until') ?? Infinity);
+  const newest = queries.at(-1)?.id ?? 0;
+  const cursor = Number(params.get('cursor') ?? newest);
+  const matches = queries
+    .filter((q) => q.id <= cursor && q.at / 1000 >= from && q.at / 1000 <= until)
+    .filter((q) => !matcher || matcher.test(q.client.ip))
+    .reverse();
+  const start = Number(params.get('start') ?? 0);
+  const length = Number(params.get('length') ?? 100);
+  return {
+    queries: matches.slice(start, length < 0 ? undefined : start + length).map((q) => ({
+      id: q.id,
+      time: q.at / 1000,
+      type: q.type,
+      domain: q.domain,
+      status: q.status,
+      client: { ip: q.client.ip, name: q.client.name },
+      reply: { type: 'IP', time: q.replyMs / 1000 },
+      upstream: q.status === 'FORWARDED' ? UPSTREAM : null,
+    })),
+    cursor: newest,
+    recordsTotal: queries.length,
+    recordsFiltered: matches.length,
+    earliest_timestamp: (queries[0]?.at ?? 0) / 1000,
+  };
+}
+
 function createPihole(traffic) {
   const sessions = new Set();
   const blocking = { enabled: true, resumeAt: null };
   let nextRuleId = 3;
   let domains = [
-    { id: 1, domain: 'cdn.example-assets.net', type: 'allow', kind: 'exact', comment: 'Needed by the video app', enabled: true, date_added: Math.floor(Date.now() / 1000) - 86400 * 9 },
-    { id: 2, domain: '(\\.|^)telemetry\\.', type: 'deny', kind: 'regex', comment: 'Block telemetry hosts', enabled: true, date_added: Math.floor(Date.now() / 1000) - 86400 * 3 },
+    { id: 1, domain: 'cdn.example-assets.net', type: 'allow', kind: 'exact', comment: 'Needed by the video app', groups: [0], enabled: true, date_added: Math.floor(Date.now() / 1000) - 86400 * 9 },
+    { id: 2, domain: '(\\.|^)telemetry\\.', type: 'deny', kind: 'regex', comment: 'Block telemetry hosts', groups: [0], enabled: true, date_added: Math.floor(Date.now() / 1000) - 86400 * 3 },
   ];
 
   function blockingState() {
@@ -254,20 +302,9 @@ function createPihole(traffic) {
         })),
       }];
     }
-    if (path === '/api/queries' && method === 'GET') {
-      const length = Number(url.searchParams.get('length') ?? 100);
-      return [200, {
-        queries: traffic.queries.slice(-length).reverse().map((q) => ({
-          id: q.id,
-          time: q.at / 1000,
-          type: q.type,
-          domain: q.domain,
-          status: q.status,
-          client: { ip: q.client.ip, name: q.client.name },
-          reply: { type: 'IP', time: q.replyMs / 1000 },
-          upstream: q.status === 'FORWARDED' ? UPSTREAM : null,
-        })),
-      }];
+    if (path === '/api/queries' && method === 'GET') return [200, piholeQueries(traffic.queries, url.searchParams)];
+    if (path === '/api/config/misc/privacylevel' && method === 'GET') {
+      return [200, { config: { misc: { privacylevel: 0 } } }];
     }
     if (path === '/api/dns/blocking' && method === 'GET') return [200, blockingState()];
     if (path === '/api/dns/blocking' && method === 'POST') {
@@ -279,23 +316,41 @@ function createPihole(traffic) {
     if (path === '/api/domains' && method === 'GET') return [200, { domains }];
 
     const rule = path.match(/^\/api\/domains\/(allow|deny)\/(exact|regex)(?:\/(.+))?$/);
-    if (rule && method === 'POST') {
-      const body = await readBody();
-      domains.push({
-        id: nextRuleId++,
-        domain: body.domain,
-        type: rule[1],
-        kind: rule[2],
-        comment: body.comment || null,
-        enabled: true,
-        date_added: Math.floor(Date.now() / 1000),
-      });
-      return [201, { domains: [], processed: { success: [], errors: [] } }];
-    }
-    if (rule && method === 'DELETE') {
+    if (rule) {
+      const [, type, kind] = rule;
       const wanted = decodeURIComponent(rule[3] ?? '');
-      domains = domains.filter((d) => !(d.domain === wanted && d.type === rule[1] && d.kind === rule[2]));
-      return [204];
+      const find = (domain) => domains.find((d) => d.domain === domain && d.type === type && d.kind === kind);
+
+      if (method === 'POST') {
+        const body = await readBody();
+        if (find(body.domain)) {
+          return [400, { error: { key: 'database_error', message: 'Could not add to gravity database', hint: 'The item is already present' } }];
+        }
+        const added = {
+          id: nextRuleId++,
+          domain: body.domain,
+          type,
+          kind,
+          comment: body.comment || null,
+          groups: body.groups ?? [0],
+          enabled: true,
+          date_added: Math.floor(Date.now() / 1000),
+        };
+        domains.push(added);
+        return [201, { domains: [added], processed: { success: [{ item: added.domain }], errors: [] } }];
+      }
+      const existing = find(wanted);
+      if (method === 'PUT' && existing) {
+        const body = await readBody();
+        // An update replaces the rule: a comment that isn't sent back is lost.
+        Object.assign(existing, { comment: body.comment ?? null, enabled: body.enabled ?? true });
+        return [200, { domains: [existing], processed: { success: [{ item: wanted }], errors: [] } }];
+      }
+      if (method === 'DELETE') {
+        if (!existing) return [404, {}];
+        domains = domains.filter((d) => d !== existing);
+        return [204];
+      }
     }
     return [404, { error: { key: 'not_found', message: 'Not found', hint: null } }];
   };
@@ -304,6 +359,38 @@ function createPihole(traffic) {
 // ---- AdGuard Home -------------------------------------------------------------
 
 const ADGUARD_REASONS = { GRAVITY: 'FilteredBlackList', REGEX: 'FilteredBlackList', CACHE: 'NotFilteredNotFound', FORWARDED: 'NotFilteredNotFound' };
+
+/**
+ * `GET /control/querylog`: newest first. `search` matches part of a domain or
+ * client address, or the whole of one when quoted. There's no time filter, only
+ * `older_than`. Real servers lose entries when paging with `older_than`; this
+ * one doesn't, so page with `offset`.
+ */
+function adguardQueries(queries, params) {
+  const search = (params.get('search') ?? '').toLowerCase();
+  const quoted = search.length > 1 && search.startsWith('"') && search.endsWith('"');
+  const term = quoted ? search.slice(1, -1) : search;
+  const matches = (value) => (quoted ? value === term : value.includes(term));
+  const olderThan = params.get('older_than') ? Date.parse(params.get('older_than')) : Infinity;
+  const offset = Number(params.get('offset') ?? 0);
+  const limit = Number(params.get('limit') ?? 500);
+  const data = queries
+    .filter((q) => q.at < olderThan && (!term || matches(q.domain.toLowerCase()) || matches(q.client.ip)))
+    .reverse()
+    .slice(offset, offset + limit)
+    .map((q) => ({
+      time: new Date(q.at).toISOString(),
+      question: { name: q.domain, type: q.type, class: 'IN' },
+      client: q.client.ip,
+      client_info: { name: q.client.name },
+      elapsedMs: q.replyMs.toFixed(6),
+      reason: ADGUARD_REASONS[q.status],
+      status: 'NOERROR',
+      upstream: q.status === 'FORWARDED' ? `https://${UPSTREAM.split('#')[0]}/dns-query` : '',
+      cached: q.cached,
+    }));
+  return { oldest: data.at(-1)?.time ?? '', data };
+}
 
 function createAdguard(traffic) {
   const protection = { enabled: true, resumeAt: null };
@@ -366,28 +453,15 @@ function createAdguard(traffic) {
         replaced_parental: Array(24).fill(0),
       }];
     }
-    if (path === '/control/querylog' && method === 'GET') {
-      const limit = Number(url.searchParams.get('limit') ?? 100);
-      return [200, {
-        oldest: '',
-        data: traffic.queries.slice(-limit).reverse().map((q) => ({
-          time: new Date(q.at).toISOString(),
-          question: { name: q.domain, type: q.type, class: 'IN' },
-          client: q.client.ip,
-          client_info: { name: q.client.name },
-          elapsedMs: q.replyMs.toFixed(6),
-          reason: ADGUARD_REASONS[q.status],
-          status: 'NOERROR',
-          upstream: q.status === 'FORWARDED' ? `https://${UPSTREAM.split('#')[0]}/dns-query` : '',
-          cached: q.cached,
-        })),
-      }];
+    if (path === '/control/querylog' && method === 'GET') return [200, adguardQueries(traffic.queries, url.searchParams)];
+    if (path === '/control/querylog/config' && method === 'GET') {
+      return [200, { enabled: true, anonymize_client_ip: false, interval: 90 * 24 * 3_600_000, ignored: [], ignored_enabled: false }];
     }
     if (path === '/control/filtering/status' && method === 'GET') {
       return [200, {
         enabled: true,
         interval: 24,
-        user_rules: userRules,
+        user_rules: userRules.length ? userRules : null,
         whitelist_filters: [],
         filters: [
           { id: 1, name: 'Demo ad and tracker list', url: 'https://example.com/ads.txt', enabled: true, rules_count: 112_457 },
